@@ -72,7 +72,7 @@ try {
     $body = { param($f) [regex]::Match((Get-Content $f -Raw -Encoding UTF8), '(?s)<body>(.*)</body>').Groups[1].Value }
     $head = [regex]::Match((Get-Content $core -Raw -Encoding UTF8), '(?s)^(.*<body>)').Groups[1].Value
     $html = $head + "`n<h1>Keyboard DLL and hotkey companion</h1>" + (& $body $core) + `
-        "`n<hr><h1>Type3arabi Settings app</h1>" + (& $body $settings) + "`n</body>`n</html>`n"
+        "`n<hr><h1>Kanmli Settings app</h1>" + (& $body $settings) + "`n</body>`n</html>`n"
     Set-Content -Path (Join-Path $Payload "THIRD-PARTY-LICENSES.html") -Value $html -Encoding UTF8
     Remove-Item $core, $settings
     Copy-Item (Join-Path $RepoRoot "installer\WixUIDialog.bmp") $Payload
