@@ -1380,7 +1380,7 @@ impl TextService_Impl {
                     s.config.latin_in_url_email,
                     s.config.latin_layout.clone(),
                     s.config.azerty_digit_row,
-                    s.session.candidates().raw,
+                    s.session.candidates().raw.clone(),
                 )
             })
         else {
@@ -1813,11 +1813,12 @@ impl TextService_Impl {
                     if let Some(store) = user_store() {
                         load_default_words(&store, &s.config.dialect_profile);
                     }
-                    s.session.set_settings(s.config.to_engine_settings());
+                    let settings = s.config.to_engine_settings();
+                    s.session.set_settings(settings);
                     s.selected = 0;
                     s.page = 0;
                     if s.composing() {
-                        let raw = s.session.candidates().raw;
+                        let raw = s.session.candidates().raw.clone();
                         if !raw.is_empty() {
                             with_scorer(|u| {
                                 s.session.restore(&raw, u);
@@ -2122,7 +2123,7 @@ impl TextService_Impl {
             with_scorer(|u| {
                 s.session.restore(&anchor.latin, u);
             });
-            let restored_key = s.session.candidates().key;
+            let restored_key = s.session.candidates().key.clone();
             s.learner.cancel(&restored_key, &anchor.word);
             let total = s.session.candidates().items.len();
             s.selected = anchor.rank.min(total.saturating_sub(1));
