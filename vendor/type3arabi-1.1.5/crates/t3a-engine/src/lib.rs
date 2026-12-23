@@ -9,7 +9,8 @@
 //! ```
 //! use t3a_engine::{Engine, EngineSettings, InputChar, NoUser, Session};
 //! let engine = Engine::builtin();
-//! let mut s = Session::new(&engine, EngineSettings::default());
+//! let settings = EngineSettings { fixed_dialect: None, ..EngineSettings::default() };
+//! let mut s = Session::new(&engine, settings);
 //! for ch in "7abibi".chars() { s.push(InputChar::new(ch), &NoUser); }
 //! assert_eq!(s.candidates().items[0].text, "حبيبي");
 //! ```
