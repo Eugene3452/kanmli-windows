@@ -113,12 +113,42 @@ fn us_fallback(scan: u32, shift: bool, caps: bool) -> Option<char> {
     Some(if upper { *shifted } else { *normal })
 }
 
-fn latin_char(scan: u32, extended: bool, mods: Mods) -> Option<char> {
+fn latin_char(
+    scan: u32,
+    extended: bool,
+    mods: Mods,
+    layout_pref: &str,
+    azerty_digit_row: bool,
+    buffer_raw: &str,
+) -> Option<char> {
     if extended {
         return None; // numpad '/', arrows, etc. have no Latin character we route
     }
     let caps = (unsafe { GetKeyState(VK_CAPITAL.0 as i32) } & 1) != 0;
-    let Some(hkl) = latin_layout() else {
+    let detected = latin_layout();
+    let is_azerty = match layout_pref {
+        "azerty" => true,
+        "us" => false,
+        _ => detected.is_some_and(|h| crate::azerty::is_french_langid(h.0 as usize as u16)),
+    };
+    if let Some(ch) = crate::azerty::digit_row_override(
+        scan,
+        mods.shift,
+        mods.altgr,
+        azerty_digit_row,
+        is_azerty,
+        buffer_raw,
+    ) {
+        return Some(ch);
+    }
+    match layout_pref {
+        "us" => return us_fallback(scan, mods.shift, caps),
+        "azerty" if !detected.is_some_and(|h| crate::azerty::is_french_langid(h.0 as usize as u16)) => {
+            return crate::azerty::azerty_fallback(scan, mods.shift, caps);
+        }
+        _ => {}
+    }
+    let Some(hkl) = detected else {
         return us_fallback(scan, mods.shift, caps);
     };
     // SAFETY: plain Win32 queries with valid buffers; flag 0x4 = do not change kernel keyboard
@@ -126,7 +156,11 @@ fn latin_char(scan: u32, extended: bool, mods: Mods) -> Option<char> {
     unsafe {
         let vk = MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK_EX, Some(hkl));
         if vk == 0 {
-            return us_fallback(scan, mods.shift, caps);
+            return if is_azerty {
+                crate::azerty::azerty_fallback(scan, mods.shift, caps)
+            } else {
+                us_fallback(scan, mods.shift, caps)
+            };
         }
         let mut state = [0u8; 256];
         let _ = GetKeyboardState(&mut state);
@@ -153,6 +187,16 @@ fn latin_char(scan: u32, extended: bool, mods: Mods) -> Option<char> {
 }
 
 pub fn translate_key(wparam: WPARAM, lparam: LPARAM) -> (Key, Mods) {
+    translate_key_with_layout(wparam, lparam, "auto", false, "")
+}
+
+pub fn translate_key_with_layout(
+    wparam: WPARAM,
+    lparam: LPARAM,
+    layout_pref: &str,
+    azerty_digit_row: bool,
+    buffer_raw: &str,
+) -> (Key, Mods) {
     let mods = read_mods();
     let vk = wparam.0 as u16;
     let scan = ((lparam.0 >> 16) & 0xFF) as u32;
@@ -178,7 +222,7 @@ pub fn translate_key(wparam: WPARAM, lparam: LPARAM) -> (Key, Mods) {
         v if (VK_NUMPAD0.0..=VK_NUMPAD9.0).contains(&v) => {
             Key::NumpadDigit((b'0' + (v - VK_NUMPAD0.0) as u8) as char)
         }
-        _ => match latin_char(scan, extended, mods) {
+        _ => match latin_char(scan, extended, mods, layout_pref, azerty_digit_row, buffer_raw) {
             Some(c) => Key::Char(c),
             None => Key::Other,
         },

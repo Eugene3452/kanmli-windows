@@ -18,6 +18,11 @@ pub const CMD_JOIN_AL: u32 = 21;
 pub const CMD_PUNCTUATION: u32 = 22;
 pub const CMD_EASTERN_NUMERALS: u32 = 23;
 pub const CMD_REEDIT: u32 = 24;
+pub const CMD_AZERTY_DIGITS: u32 = 25;
+/// Latin layout radios: auto, azerty, us.
+pub const CMD_LAYOUT_AUTO: u32 = 26;
+pub const CMD_LAYOUT_AZERTY: u32 = 27;
+pub const CMD_LAYOUT_US: u32 = 28;
 /// Allah-form radios: `CMD_ALLAH + i` for `ALLAH_FORMS[i]`.
 pub const CMD_ALLAH: u32 = 30;
 pub const CMD_TANWEEN: u32 = 35;
@@ -28,15 +33,15 @@ pub const CMD_SHORTCUTS_PAGE: u32 = 50;
 pub const CMD_SETTINGS: u32 = 51;
 pub const CMD_HIDE: u32 = 60;
 
-/// `[dialect] profile` values with their menu labels (English, Arabic).
+/// `[dialect] profile` values with their menu labels (English, Arabic). Darija first!
 pub const DIALECTS: [(&str, &str, &str); 7] = [
-    ("auto", "Automatic", "تلقائي"),
-    ("LEV", "Levantine", "شامي"),
+    ("MAG", "Darija (Moroccan)", "دارجة (مغربي)"),
+    ("MSA", "Standard Arabic", "فصحى"),
     ("EGY", "Egyptian", "مصري"),
+    ("LEV", "Levantine", "شامي"),
     ("GLF", "Gulf", "خليجي"),
     ("IRQ", "Iraqi", "عراقي"),
-    ("MAG", "Maghrebi", "مغربي"),
-    ("MSA", "Standard Arabic", "فصحى"),
+    ("auto", "Automatic", "تلقائي"),
 ];
 
 /// `[style] allah_form` values; the label is the word itself, in both languages.
@@ -205,6 +210,38 @@ pub fn build(c: &Config, st: &MenuState) -> Vec<Item> {
                 false,
                 w,
             ),
+            Item::Separator,
+            entry(
+                CMD_AZERTY_DIGITS,
+                t(
+                    "AZERTY digit row: 2 3 5 6 7 8 9 without Shift",
+                    "صف الأرقام AZERTY: 2 3 5 6 7 8 9 بدون Shift",
+                ),
+                c.azerty_digit_row,
+                false,
+                w,
+            ),
+            entry(
+                CMD_LAYOUT_AUTO,
+                t("Letters: Follow Latin keyboard", "الحروف: تلقائي حسب اللوحة"),
+                !matches!(c.latin_layout.as_str(), "azerty" | "us"),
+                true,
+                w,
+            ),
+            entry(
+                CMD_LAYOUT_AZERTY,
+                t("Letters: French (AZERTY)", "الحروف: فرنسي (AZERTY)"),
+                c.latin_layout == "azerty",
+                true,
+                w,
+            ),
+            entry(
+                CMD_LAYOUT_US,
+                t("Letters: US (QWERTY)", "الحروف: إنجليزي (QWERTY)"),
+                c.latin_layout == "us",
+                true,
+                w,
+            ),
         ],
     });
     let mut diac: Vec<Item> = ALLAH_FORMS
@@ -310,11 +347,40 @@ pub fn action(cmd: u32) -> Option<Action> {
     })
 }
 
+/// Toggle between the active dialect and `previous_dialect` (Kanmli's `Ctrl+Shift+D` behavior).
+pub fn toggle_dialect(c: &mut Config) {
+    let cur = if DIALECTS
+        .iter()
+        .any(|d| d.0.eq_ignore_ascii_case(&c.dialect_profile))
+    {
+        c.dialect_profile.clone()
+    } else {
+        "MAG".to_string()
+    };
+    let prev = if DIALECTS
+        .iter()
+        .any(|d| d.0.eq_ignore_ascii_case(&c.previous_dialect))
+        && !c.previous_dialect.eq_ignore_ascii_case(&cur)
+    {
+        c.previous_dialect.clone()
+    } else if cur.eq_ignore_ascii_case("MAG") {
+        "MSA".to_string()
+    } else {
+        "MAG".to_string()
+    };
+    c.dialect_profile = prev;
+    c.previous_dialect = cur;
+}
+
 /// Apply a config command to `c` (toggles flip, radios set). Returns false for an id that is not one.
 pub fn apply(cmd: u32, c: &mut Config) -> bool {
     match cmd {
         _ if (CMD_DIALECT..CMD_DIALECT + DIALECTS.len() as u32).contains(&cmd) => {
-            c.dialect_profile = DIALECTS[(cmd - CMD_DIALECT) as usize].0.to_string();
+            let chosen = DIALECTS[(cmd - CMD_DIALECT) as usize].0;
+            if !c.dialect_profile.eq_ignore_ascii_case(chosen) {
+                c.previous_dialect = c.dialect_profile.clone();
+                c.dialect_profile = chosen.to_string();
+            }
         }
         CMD_COMPLETIONS => c.predictive_completions ^= true,
         CMD_JOIN_AL => c.article_joining ^= true,
@@ -328,6 +394,10 @@ pub fn apply(cmd: u32, c: &mut Config) -> bool {
             .to_string()
         }
         CMD_REEDIT => c.reedit_backspace ^= true,
+        CMD_AZERTY_DIGITS => c.azerty_digit_row ^= true,
+        CMD_LAYOUT_AUTO => c.latin_layout = "auto".to_string(),
+        CMD_LAYOUT_AZERTY => c.latin_layout = "azerty".to_string(),
+        CMD_LAYOUT_US => c.latin_layout = "us".to_string(),
         _ if (CMD_ALLAH..CMD_ALLAH + ALLAH_FORMS.len() as u32).contains(&cmd) => {
             c.allah_form = ALLAH_FORMS[(cmd - CMD_ALLAH) as usize].0.to_string();
         }
@@ -350,20 +420,20 @@ pub fn apply(cmd: u32, c: &mut Config) -> bool {
 
 /// The icon's tooltip: product, current mode, and how to switch.
 pub fn tooltip(arabic_mode: bool, toggle_hint: Option<&str>, arabic_ui: bool) -> String {
-    // What a click does comes first, then the key for Latin letters without leaving Type3arabi.
+    // What a click does comes first, then the key for Latin letters without leaving Kanmli.
     match (arabic_ui, arabic_mode, toggle_hint) {
         (false, true, Some(k)) => {
-            format!("Type3arabi · Arabic (ع) · Click: Latin keyboard · {k}: Latin letters")
+            format!("Kanmli · Arabic (ع) · Click: Latin keyboard · {k}: Latin letters")
         }
-        (false, true, None) => "Type3arabi · Arabic (ع) · Click: Latin keyboard".into(),
-        (false, false, Some(k)) => format!("Type3arabi · Latin letters (A) · Click or {k}: Arabic"),
-        (false, false, None) => "Type3arabi · Latin letters (A) · Click: Arabic".into(),
+        (false, true, None) => "Kanmli · Arabic (ع) · Click: Latin keyboard".into(),
+        (false, false, Some(k)) => format!("Kanmli · Latin letters (A) · Click or {k}: Arabic"),
+        (false, false, None) => "Kanmli · Latin letters (A) · Click: Arabic".into(),
         (true, true, Some(k)) => {
-            format!("اكتب عربي · عربي (ع) · نقرة: اللوحة اللاتينية · {k}: حروف لاتينية")
+            format!("كنملي · عربي (ع) · نقرة: اللوحة اللاتينية · {k}: حروف لاتينية")
         }
-        (true, true, None) => "اكتب عربي · عربي (ع) · نقرة: اللوحة اللاتينية".into(),
-        (true, false, Some(k)) => format!("اكتب عربي · حروف لاتينية (A) · نقرة أو {k}: عربي"),
-        (true, false, None) => "اكتب عربي · حروف لاتينية (A) · نقرة: عربي".into(),
+        (true, true, None) => "كنملي · عربي (ع) · نقرة: اللوحة اللاتينية".into(),
+        (true, false, Some(k)) => format!("كنملي · حروف لاتينية (A) · نقرة أو {k}: عربي"),
+        (true, false, None) => "كنملي · حروف لاتينية (A) · نقرة: عربي".into(),
     }
 }
 
@@ -446,7 +516,7 @@ mod tests {
             }
         }
         walk(&menu, &mut ids);
-        assert_eq!(ids.len(), 3 + 7 + 5 + 4 + 2 + 2 + 2 + 1);
+        assert_eq!(ids.len(), 3 + 7 + 5 + 4 + 4 + 2 + 2 + 2 + 1);
         for id in ids {
             assert!(action(id).is_some(), "command {id} has no action");
         }
@@ -458,7 +528,7 @@ mod tests {
         let mut c = Config::default();
         let menu = build(&c, &st(true, false));
         assert!(checked(&menu, CMD_ARABIC) && !checked(&menu, CMD_LATIN));
-        assert!(checked(&menu, CMD_DIALECT)); // auto
+        assert!(checked(&menu, CMD_DIALECT)); // MAG (Darija default)
         assert!(checked(&menu, CMD_ALLAH)); // shadda (default)
         assert!(checked(&menu, CMD_COMPLETIONS) && !checked(&menu, CMD_EASTERN_NUMERALS));
 
@@ -472,7 +542,7 @@ mod tests {
         ] {
             assert!(apply(cmd, &mut c));
         }
-        assert_eq!(c.dialect_profile, "LEV");
+        assert_eq!(c.dialect_profile, "MSA");
         assert_eq!(c.numerals, "eastern");
         assert_eq!(c.allah_form, "plain");
         assert_eq!(c.hamza, "relaxed");
@@ -558,13 +628,46 @@ mod tests {
         assert!(!format!("{en:?}").contains("الإعدادات"));
         assert_eq!(
             tooltip(false, Some("Ctrl+Space"), false),
-            "Type3arabi · Latin letters (A) · Click or Ctrl+Space: Arabic"
+            "Kanmli · Latin letters (A) · Click or Ctrl+Space: Arabic"
         );
         assert_eq!(
             tooltip(true, Some("Ctrl+Space"), false),
-            "Type3arabi · Arabic (ع) · Click: Latin keyboard · Ctrl+Space: Latin letters"
+            "Kanmli · Arabic (ع) · Click: Latin keyboard · Ctrl+Space: Latin letters"
         );
         assert_eq!(toggle_hint("ShiftTap").as_deref(), Some("Shift"));
         assert_eq!(toggle_hint("none"), None);
+    }
+
+    #[test]
+    fn kanmli_dialect_toggle_and_azerty_commands() {
+        let mut c = Config::default();
+        assert_eq!(c.dialect_profile, "MAG");
+        assert_eq!(c.previous_dialect, "MSA");
+        assert!(c.azerty_digit_row);
+
+        // Ctrl+Shift+D flips MAG <-> MSA
+        toggle_dialect(&mut c);
+        assert_eq!(c.dialect_profile, "MSA");
+        assert_eq!(c.previous_dialect, "MAG");
+
+        // Selecting Egyptian from menu remembers MSA as previous
+        apply(CMD_DIALECT + 2, &mut c);
+        assert_eq!(c.dialect_profile, "EGY");
+        assert_eq!(c.previous_dialect, "MSA");
+
+        // Toggle switches EGY <-> MSA
+        toggle_dialect(&mut c);
+        assert_eq!(c.dialect_profile, "MSA");
+        assert_eq!(c.previous_dialect, "EGY");
+
+        // AZERTY toggles & layout selection
+        apply(CMD_AZERTY_DIGITS, &mut c);
+        assert!(!c.azerty_digit_row);
+        apply(CMD_LAYOUT_AZERTY, &mut c);
+        assert_eq!(c.latin_layout, "azerty");
+        apply(CMD_LAYOUT_US, &mut c);
+        assert_eq!(c.latin_layout, "us");
+        apply(CMD_LAYOUT_AUTO, &mut c);
+        assert_eq!(c.latin_layout, "auto");
     }
 }

@@ -18,7 +18,7 @@ use crate::win::display::{
 };
 use crate::win::dll::{self, add_object, release_object};
 use crate::win::guard::{guard, is_disabled};
-use crate::win::keys::translate_key;
+use crate::win::keys::translate_key_with_layout;
 use crate::win::langbar::{self, ModeButton, TrayOwner};
 use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
@@ -103,16 +103,65 @@ fn engine() -> &'static Engine {
 
 static USER_STORE: OnceLock<Option<Arc<UserStore>>> = OnceLock::new();
 
+fn dialect_from_config(s: &str) -> t3a_engine::dialect::Dialect {
+    match s.to_ascii_uppercase().as_str() {
+        "MSA" => t3a_engine::dialect::Dialect::Msa,
+        "EGY" => t3a_engine::dialect::Dialect::Egy,
+        "LEV" => t3a_engine::dialect::Dialect::Lev,
+        "GLF" => t3a_engine::dialect::Dialect::Glf,
+        "IRQ" => t3a_engine::dialect::Dialect::Irq,
+        _ => t3a_engine::dialect::Dialect::Mag,
+    }
+}
+
+fn load_default_words(store: &UserStore, dialect_profile: &str) {
+    let mut candidates = Vec::new();
+    if let Some(dir) = dll::dll_path().as_deref().and_then(|p| p.parent()) {
+        candidates.push(dir.join(t3a_paths::DEFAULT_WORDS_FILE_NAME));
+        if let Some(up) = dir.parent() {
+            candidates.push(up.join(t3a_paths::DEFAULT_WORDS_FILE_NAME));
+        }
+    }
+    candidates.push(t3a_paths::default_words_path());
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            let (words, _) = kanmli_core::words::Words::parse(&text);
+            if !words.is_empty() {
+                store.set_defaults(Some(words.for_dialect(dialect_from_config(dialect_profile))));
+            }
+            return;
+        }
+    }
+}
+
+fn load_base_profile(store: &UserStore) -> Option<std::time::SystemTime> {
+    let path = t3a_paths::base_profile_path();
+    let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+    match std::fs::read_to_string(&path) {
+        Ok(text) => match kanmli_core::profile::Profile::parse(&text) {
+            Ok((profile, _)) if !profile.is_empty() => {
+                store.set_base(Some(profile.to_memory_user()));
+            }
+            _ => store.set_base(None),
+        },
+        Err(_) => store.set_base(None),
+    }
+    mtime
+}
+
 /// Opened on first use (first keystroke), not at activation (R4).
 fn user_store() -> Option<Arc<UserStore>> {
     USER_STORE
         .get_or_init(|| {
             let dir = t3a_paths::user_store_dir();
             let read_only = t3a_paths::is_app_container();
-            UserStore::open(&dir, read_only)
-                .or_else(|_| UserStore::open(&dir, true))
-                .ok()
-                .map(Arc::new)
+            let store = UserStore::open_with(&dir, read_only, false)
+                .or_else(|_| UserStore::open_with(&dir, true, false))
+                .ok()?;
+            let (cfg, _) = load_config();
+            load_default_words(&store, &cfg.dialect_profile);
+            load_base_profile(&store);
+            Some(Arc::new(store))
         })
         .clone()
 }
@@ -135,16 +184,26 @@ fn load_config() -> (Config, Option<std::time::SystemTime>) {
 }
 
 fn keymap(c: &Config) -> KeyMap {
-    KeyMap::from_config(
+    KeyMap::from_config_full(
         &c.key_commit_latin,
         &c.key_open_tashkeel,
         &c.key_commit_harakat,
+        &c.key_toggle_dialect,
     )
 }
 
-/// Reload config.toml if it changed on disk since it was read (docs/13). Returns whether the tray switch
-/// changed. Call between words only: the engine settings change with it.
+/// Reload config.toml (and base.kanmli) if changed on disk. Returns whether the tray switch changed.
+/// Call between words only: the engine settings change with it.
 fn reload_config(s: &mut State) -> bool {
+    let base_mtime = std::fs::metadata(t3a_paths::base_profile_path())
+        .and_then(|m| m.modified())
+        .ok();
+    if base_mtime != s.base_mtime {
+        if let Some(store) = user_store() {
+            load_base_profile(&store);
+        }
+        s.base_mtime = base_mtime;
+    }
     let mtime = std::fs::metadata(t3a_paths::config_path())
         .and_then(|m| m.modified())
         .ok();
@@ -153,6 +212,11 @@ fn reload_config(s: &mut State) -> bool {
     }
     let (config, mtime) = load_config();
     let tray = config.tray_icon != s.config.tray_icon;
+    if config.dialect_profile != s.config.dialect_profile {
+        if let Some(store) = user_store() {
+            load_default_words(&store, &config.dialect_profile);
+        }
+    }
     s.keys = keymap(&config);
     s.session.set_settings(config.to_engine_settings());
     s.config = config;
@@ -231,6 +295,7 @@ pub struct State {
     session: Session<'static>,
     config: Config,
     config_mtime: Option<std::time::SystemTime>,
+    base_mtime: Option<std::time::SystemTime>,
     keys: KeyMap,
     arabic_mode: bool,
     composition: Option<ITfComposition>,
@@ -238,6 +303,12 @@ pub struct State {
     context: Option<ITfContext>,
     selected: usize,
     page: usize,
+    /// True once the user explicitly navigated the candidate list (arrows/tab/page/click).
+    navigated: bool,
+    /// Pending weak votes (plain Space/Enter/Punct on rank 0) waiting to settle or be canceled.
+    learner: kanmli_core::learn::Learner,
+    /// Daily accuracy counters (numbers only, never typed words).
+    score: kanmli_core::score::Score,
     tashkeel: Option<TashkeelEditor>,
     anchor: Option<ReEditAnchor>,
     recent_words: Vec<String>,
@@ -472,6 +543,11 @@ fn same_object(a: &ITfContext, b: &ITfContext) -> bool {
 impl TextService {
     pub fn new() -> windows::core::Result<Self> {
         let (config, config_mtime) = load_config();
+        let base_mtime = std::fs::metadata(t3a_paths::base_profile_path())
+            .and_then(|m| m.modified())
+            .ok();
+        let score_dir = (!t3a_paths::is_app_container()).then(t3a_paths::user_store_dir);
+        let score = kanmli_core::score::Score::new(score_dir.as_deref());
         let keys = keymap(&config);
         let session = Session::new(engine(), config.to_engine_settings());
         add_object();
@@ -493,12 +569,16 @@ impl TextService {
                 session,
                 config,
                 config_mtime,
+                base_mtime,
                 keys,
                 arabic_mode: true,
                 composition: None,
                 context: None,
                 selected: 0,
                 page: 0,
+                navigated: false,
+                learner: kanmli_core::learn::Learner::default(),
+                score,
                 tashkeel: None,
                 anchor: None,
                 recent_words: Vec::new(),
@@ -1291,18 +1371,29 @@ impl TextService_Impl {
             return (PASS, Key::Other);
         }
         self.drop_dead_state(ctx);
-        let Ok((arabic, composing, tid, url_latin)) = self.state.try_borrow().map(|s| {
-            (
-                s.arabic_mode,
-                s.composing(),
-                s.client_id,
-                s.config.latin_in_url_email,
-            )
-        }) else {
+        let Ok((arabic, composing, tid, url_latin, layout_pref, azerty_digits, buffer_raw)) =
+            self.state.try_borrow().map(|s| {
+                (
+                    s.arabic_mode,
+                    s.composing(),
+                    s.client_id,
+                    s.config.latin_in_url_email,
+                    s.config.latin_layout.clone(),
+                    s.config.azerty_digit_row,
+                    s.session.candidates().raw,
+                )
+            })
+        else {
             return (PASS, Key::Other);
         };
         let mut mode = evaluate_context_mode(ctx, arabic);
-        let (key, mods) = translate_key(wparam, lparam);
+        let (key, mods) = translate_key_with_layout(
+            wparam,
+            lparam,
+            &layout_pref,
+            azerty_digits,
+            &buffer_raw,
+        );
         // Input scopes (R9): read when a word may start (a character key outside a composition), then
         // kept for the word. Passwords/PINs/numbers type Latin; IS_PRIVATE disables learning.
         if let Some(c) = ctx.filter(|_| mode != ContextMode::Off) {
@@ -1637,6 +1728,7 @@ impl TextService_Impl {
                         _ => {}
                     }
                     s.page = s.selected / ps;
+                    s.navigated = true;
                     s.preview_op()
                 };
                 self.run(ctx, op);
@@ -1704,6 +1796,44 @@ impl TextService_Impl {
             Action::CommitThenToggle => {
                 self.commit(ctx, CommitHow::Enter, None);
                 self.toggle_mode();
+                true
+            }
+            Action::ToggleDialect => {
+                let can_write = self
+                    .state
+                    .try_borrow()
+                    .is_ok_and(|s| !s.secure_mode && !t3a_paths::is_app_container());
+                let op = if let Ok(mut s) = self.state.try_borrow_mut() {
+                    crate::traymenu::toggle_dialect(&mut s.config);
+                    if can_write {
+                        if let Some(mt) = save_config(&s.config) {
+                            s.config_mtime = Some(mt);
+                        }
+                    }
+                    if let Some(store) = user_store() {
+                        load_default_words(&store, &s.config.dialect_profile);
+                    }
+                    s.session.set_settings(s.config.to_engine_settings());
+                    s.selected = 0;
+                    s.page = 0;
+                    if s.composing() {
+                        let raw = s.session.candidates().raw;
+                        if !raw.is_empty() {
+                            with_scorer(|u| {
+                                s.session.restore(&raw, u);
+                            });
+                        }
+                        Some(s.preview_op())
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                if let Some(op) = op {
+                    self.run(ctx, op);
+                    self.show_popup();
+                }
                 true
             }
             Action::OpenTashkeel => {
@@ -1908,6 +2038,7 @@ impl TextService_Impl {
             };
             // R9: no learning on the secure desktop, in private (IS_PRIVATE) or Latin-only fields.
             let scope_learns = s.scope.1 == ScopeClass::Normal;
+            let explicit_pick = idx > 0 || s.navigated;
             if learnable
                 && s.config.learning_enabled
                 && !s.secure_mode
@@ -1916,7 +2047,24 @@ impl TextService_Impl {
             {
                 if let Some(store) = user_store() {
                     if !store.is_read_only() {
-                        store.record(&key, &base, idx, idx > 0, top.as_deref());
+                        for settled in s.learner.take_settled(false) {
+                            store.record_weak(&settled.key, &settled.word);
+                        }
+                        if explicit_pick {
+                            let rejected = top.as_deref().filter(|t| *t != base.as_str());
+                            store.record_confirm(&key, &base, rejected);
+                            s.score.add(kanmli_core::score::COMMITTED);
+                            s.score.add(if idx == 0 {
+                                kanmli_core::score::KEPT
+                            } else {
+                                kanmli_core::score::PICKED
+                            });
+                        } else {
+                            s.learner.queue(&key, &base);
+                            s.score.add(kanmli_core::score::COMMITTED);
+                            s.score.add(kanmli_core::score::KEPT);
+                        }
+                        let _ = s.score.save();
                     }
                 }
             }
@@ -1944,6 +2092,7 @@ impl TextService_Impl {
             }
             s.selected = 0;
             s.page = 0;
+            s.navigated = false;
             DocOp::Commit {
                 text: utf16(&text),
                 suffix: utf16(&suffix),
@@ -1973,9 +2122,12 @@ impl TextService_Impl {
             with_scorer(|u| {
                 s.session.restore(&anchor.latin, u);
             });
+            let restored_key = s.session.candidates().key;
+            s.learner.cancel(&restored_key, &anchor.word);
             let total = s.session.candidates().items.len();
             s.selected = anchor.rank.min(total.saturating_sub(1));
             s.page = s.selected / s.page_size();
+            s.navigated = false;
             s.tashkeel = None;
             DocOp::ReEdit {
                 expect: utf16(&anchor.word),

@@ -29,10 +29,10 @@ use windows::Win32::UI::TextServices::{
     TF_INPUTPROCESSORPROFILE, TF_IPP_FLAG_ENABLED, TF_PROFILETYPE_INPUTPROCESSOR,
 };
 
-/// ar-SA, the one language Type3arabi registers under (ADR-0009).
+/// ar-SA, the one language Kanmli registers under.
 const LANG: &str = "ar-SA";
 const TIP: &str =
-    "0401:{8A4B9277-1E2E-45E0-92A2-83FED833D8BF}{90D49398-54D3-4F08-9C15-0B38D0820A87}";
+    "0401:{97364E8A-D6FB-4FA6-874E-4EFBD7765CB3}{97882F40-77F6-4972-A6EA-F71397876532}";
 const ILOT_UNINSTALL: u32 = 0x1;
 
 /// `input.dll!InstallLayoutOrTip` (no import library ships with the SDK: resolved at runtime).

@@ -18,11 +18,14 @@ struct Settings {
     key_commit_latin: String,
     key_open_tashkeel: String,
     key_commit_harakat: String,
+    key_toggle_dialect: String,
     /// The ع / A mode icon and its menu in the taskbar (docs/05 §6).
     tray_icon: bool,
-    /// The always-visible Type3arabi switch icon (companion, docs/05 §6.2).
+    /// The always-visible Kanmli switch icon (companion, docs/05 §6.2).
     switch_icon: bool,
     // Typing
+    latin_layout: String,
+    azerty_digit_row: bool,
     inline_preview: String,
     candidates_per_page: i64,
     predictive_completions: bool,
@@ -31,6 +34,7 @@ struct Settings {
     arabic_punctuation: bool,
     numerals: String,
     dialect_profile: String,
+    previous_dialect: String,
     show_dialect_badge: bool,
     // Diacritics & style
     allah_form: String,
@@ -57,8 +61,11 @@ impl From<&Config> for Settings {
             key_commit_latin: c.key_commit_latin.clone(),
             key_open_tashkeel: c.key_open_tashkeel.clone(),
             key_commit_harakat: c.key_commit_harakat.clone(),
+            key_toggle_dialect: c.key_toggle_dialect.clone(),
             tray_icon: c.tray_icon,
             switch_icon: c.switch_icon,
+            latin_layout: c.latin_layout.clone(),
+            azerty_digit_row: c.azerty_digit_row,
             inline_preview: c.inline_preview.clone(),
             candidates_per_page: c.candidates_per_page,
             predictive_completions: c.predictive_completions,
@@ -67,6 +74,7 @@ impl From<&Config> for Settings {
             arabic_punctuation: c.arabic_punctuation,
             numerals: c.numerals.clone(),
             dialect_profile: c.dialect_profile.clone(),
+            previous_dialect: c.previous_dialect.clone(),
             show_dialect_badge: c.show_dialect_badge,
             allah_form: c.allah_form.clone(),
             adverbial_tanween: c.adverbial_tanween,
@@ -96,6 +104,7 @@ fn validate(s: &Settings) -> Vec<String> {
         ("key_commit_latin", &s.key_commit_latin),
         ("key_open_tashkeel", &s.key_open_tashkeel),
         ("key_commit_harakat", &s.key_commit_harakat),
+        ("key_toggle_dialect", &s.key_toggle_dialect),
     ] {
         if !is_chord(v) {
             errors.push(format!("{name}: not a valid shortcut"));
@@ -127,6 +136,7 @@ fn validate(s: &Settings) -> Vec<String> {
         &s.key_commit_latin,
         &s.key_open_tashkeel,
         &s.key_commit_harakat,
+        &s.key_toggle_dialect,
     ];
     for (i, a) in keys.iter().enumerate() {
         for b in &keys[i + 1..] {
@@ -311,6 +321,9 @@ fn save_settings(settings: Settings) -> Result<(), Vec<String>> {
     c.key_commit_latin = s.key_commit_latin;
     c.key_open_tashkeel = s.key_open_tashkeel;
     c.key_commit_harakat = s.key_commit_harakat;
+    c.key_toggle_dialect = s.key_toggle_dialect;
+    c.latin_layout = s.latin_layout;
+    c.azerty_digit_row = s.azerty_digit_row;
     c.inline_preview = s.inline_preview;
     c.candidates_per_page = s.candidates_per_page;
     c.predictive_completions = s.predictive_completions;
@@ -318,7 +331,10 @@ fn save_settings(settings: Settings) -> Result<(), Vec<String>> {
     c.reedit_backspace = s.reedit_backspace;
     c.arabic_punctuation = s.arabic_punctuation;
     c.numerals = s.numerals;
-    c.dialect_profile = s.dialect_profile;
+    if c.dialect_profile != s.dialect_profile {
+        c.previous_dialect = c.dialect_profile.clone();
+        c.dialect_profile = s.dialect_profile;
+    }
     c.show_dialect_badge = s.show_dialect_badge;
     c.tray_icon = s.tray_icon;
     c.switch_icon = s.switch_icon;
@@ -644,8 +660,7 @@ fn about() -> About {
 }
 
 /// Tell the companion (`t3a-hotkey`) to re-read the config, or start it if it is needed and not
-/// running: it handles the global hotkey, the switch icon and the check for stray keyboards
-/// (docs/02 §2 step 4, §11; docs/05 §6.2).
+/// running: it handles the global hotkey, the switch icon and the check for stray keyboards.
 fn notify_companion(c: &Config) {
     let enabled = c.global_hotkey_enabled || c.remove_stray_keyboards || c.switch_icon;
     #[cfg(windows)]
@@ -655,14 +670,12 @@ fn notify_companion(c: &Config) {
         use windows::Win32::UI::WindowsAndMessaging::{
             FindWindowExW, FindWindowW, PostMessageW, HWND_MESSAGE, WM_APP,
         };
-        // SAFETY: find the companion's window and post it a private message. Since 1.1.5 it is a
-        // hidden top-level window (it owns the switch icon); before, a message-only one.
         let found = unsafe {
-            FindWindowW(w!("Type3arabi_Hotkey"), PCWSTR::null()).or_else(|_| {
+            FindWindowW(w!("Kanmli_Hotkey"), PCWSTR::null()).or_else(|_| {
                 FindWindowExW(
                     Some(HWND_MESSAGE),
                     None,
-                    w!("Type3arabi_Hotkey"),
+                    w!("Kanmli_Hotkey"),
                     PCWSTR::null(),
                 )
             })
@@ -687,6 +700,251 @@ fn notify_companion(c: &Config) {
     let _ = enabled;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Kanmli extensions: accuracy score, recently learned, and .kanmli writing profiles
+
+#[derive(Serialize)]
+struct AccuracySummary {
+    days: i64,
+    committed: u32,
+    kept: u32,
+    picked: u32,
+    corrected: u32,
+    percent: Option<u32>,
+}
+
+#[tauri::command]
+fn accuracy_score(days: Option<i64>) -> AccuracySummary {
+    let days = days.unwrap_or(7).clamp(1, 365);
+    let score = kanmli_core::score::Score::new(Some(&t3a_paths::user_store_dir()));
+    let c = score.totals(days);
+    let committed = c[kanmli_core::score::COMMITTED];
+    let kept = c[kanmli_core::score::KEPT];
+    let percent = (committed > 0).then(|| ((kept as f64 / committed as f64) * 100.0).round() as u32);
+    AccuracySummary {
+        days,
+        committed,
+        kept,
+        picked: c[kanmli_core::score::PICKED],
+        corrected: c[kanmli_core::score::CORRECTED],
+        percent,
+    }
+}
+
+#[derive(Serialize)]
+struct LearnedPair {
+    latin: String,
+    word: String,
+}
+
+#[tauri::command]
+fn recent_learned(limit: Option<usize>) -> Vec<LearnedPair> {
+    let Ok(store) = UserStore::open_with(&t3a_paths::user_store_dir(), true, false) else {
+        return Vec::new();
+    };
+    store
+        .recent(limit.unwrap_or(20).clamp(1, 100))
+        .into_iter()
+        .map(|(latin, word)| LearnedPair { latin, word })
+        .collect()
+}
+
+#[tauri::command]
+fn forget_learned_item(latin: String, word: String) -> Result<(), String> {
+    let store = UserStore::open_with(&t3a_paths::user_store_dir(), false, false)
+        .map_err(|e| e.to_string())?;
+    store.forget(&latin, &word);
+    drop(store);
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    Ok(())
+}
+
+#[derive(Serialize)]
+struct BaseProfileInfo {
+    active: bool,
+    chosen: usize,
+    rejected: usize,
+    latin: usize,
+    often: usize,
+    path: String,
+}
+
+#[tauri::command]
+fn base_profile_info() -> BaseProfileInfo {
+    let path = t3a_paths::base_profile_path();
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return BaseProfileInfo {
+            active: false,
+            chosen: 0,
+            rejected: 0,
+            latin: 0,
+            often: 0,
+            path: path.display().to_string(),
+        };
+    };
+    match kanmli_core::profile::Profile::parse(&text) {
+        Ok((p, _)) => {
+            let counts = p.counts();
+            BaseProfileInfo {
+                active: !p.is_empty(),
+                chosen: counts.chosen,
+                rejected: counts.rejected,
+                latin: counts.latin,
+                often: counts.often,
+                path: path.display().to_string(),
+            }
+        }
+        Err(_) => BaseProfileInfo {
+            active: false,
+            chosen: 0,
+            rejected: 0,
+            latin: 0,
+            often: 0,
+            path: path.display().to_string(),
+        },
+    }
+}
+
+fn backup_user_folder() -> std::io::Result<()> {
+    let src = t3a_paths::user_store_dir();
+    if !src.exists() {
+        return Ok(());
+    }
+    let backups = t3a_paths::backups_dir();
+    std::fs::create_dir_all(&backups)?;
+    let dst = backups.join(format!("backup-{}", now_secs()));
+    std::fs::create_dir_all(&dst)?;
+    for entry in std::fs::read_dir(&src)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            std::fs::copy(entry.path(), dst.join(entry.file_name()))?;
+        }
+    }
+    // Keep only the 10 most recent backups (matching Kanmli macOS).
+    let mut dirs: Vec<_> = std::fs::read_dir(&backups)?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .collect();
+    dirs.sort_by_key(|e| e.file_name());
+    while dirs.len() > 10 {
+        let old = dirs.remove(0);
+        let _ = std::fs::remove_dir_all(old.path());
+    }
+    Ok(())
+}
+
+fn build_user_profile() -> Result<kanmli_core::profile::Profile, String> {
+    let store = UserStore::open_with(&t3a_paths::user_store_dir(), true, false)
+        .map_err(|e| e.to_string())?;
+    let base_opt = std::fs::read_to_string(t3a_paths::base_profile_path())
+        .ok()
+        .and_then(|t| kanmli_core::profile::Profile::parse(&t).ok())
+        .map(|(p, _)| p);
+    let profile = store
+        .with_model(|model| {
+            kanmli_core::profile::Profile::from_user(
+                model,
+                base_opt.as_ref(),
+                &mut |_| [None, None],
+            )
+        })
+        .ok_or_else(|| "Could not read user learning model".to_string())?;
+    Ok(profile)
+}
+
+#[derive(Serialize)]
+struct ProfileExported {
+    profile_path: String,
+    listing_path: String,
+    entries: usize,
+}
+
+#[tauri::command]
+fn export_kanmli_profile() -> Result<ProfileExported, String> {
+    let profile = build_user_profile()?;
+    let dir = export_dir();
+    let stem = format!("My-writing-{}", today());
+    let profile_path = dir.join(format!("{stem}.kanmli"));
+    let listing_path = dir.join(format!("{stem}.txt"));
+    let text = profile.write();
+    let note = kanmli_core::profile::Profile::note_for_owner(&format!("{stem}.kanmli"));
+    let listing = profile.listing(&note, &|_| true);
+    std::fs::write(&profile_path, &text)
+        .map_err(|e| format!("cannot write {}: {e}", profile_path.display()))?;
+    std::fs::write(&listing_path, &listing)
+        .map_err(|e| format!("cannot write {}: {e}", listing_path.display()))?;
+    let c = profile.counts();
+    Ok(ProfileExported {
+        profile_path: profile_path.display().to_string(),
+        listing_path: listing_path.display().to_string(),
+        entries: c.entries,
+    })
+}
+
+#[tauri::command]
+fn use_writing_as_base() -> Result<BaseProfileInfo, String> {
+    let _ = backup_user_folder();
+    let mine = build_user_profile()?;
+    let base_path = t3a_paths::base_profile_path();
+    let merged = match std::fs::read_to_string(&base_path)
+        .ok()
+        .and_then(|t| kanmli_core::profile::Profile::parse(&t).ok())
+    {
+        Some((existing, _)) => existing.merged_with(&mine),
+        None => mine,
+    };
+    let _ = t3a_paths::ensure_user_dir();
+    std::fs::write(&base_path, merged.write())
+        .map_err(|e| format!("cannot save base profile: {e}"))?;
+    Ok(base_profile_info())
+}
+
+#[tauri::command]
+fn import_kanmli_profile(text: String, as_base: bool) -> Result<usize, String> {
+    let (profile, _skipped) = kanmli_core::profile::Profile::parse(&text)?;
+    let _ = backup_user_folder();
+    let _ = t3a_paths::ensure_user_dir();
+    let count = profile.counts().entries;
+    if as_base {
+        std::fs::write(t3a_paths::base_profile_path(), profile.write())
+            .map_err(|e| format!("cannot save base profile: {e}"))?;
+    } else {
+        let store = UserStore::open_with(&t3a_paths::user_store_dir(), false, false)
+            .map_err(|e| e.to_string())?;
+        for (key, entries) in &profile.keys {
+            for e in entries {
+                match e.how {
+                    kanmli_core::profile::How::Chosen => {
+                        store.record_confirm(key, &e.word, None);
+                    }
+                    kanmli_core::profile::How::Rejected => {
+                        store.record_negative(key, &e.word);
+                    }
+                    kanmli_core::profile::How::Often => {
+                        store.record_weak(key, &e.word);
+                    }
+                    kanmli_core::profile::How::Latin => {
+                        store.record_confirm(key, key, None);
+                    }
+                }
+            }
+        }
+        drop(store);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Ok(count)
+}
+
+#[tauri::command]
+fn remove_base_profile() -> Result<(), String> {
+    let _ = backup_user_folder();
+    let path = t3a_paths::base_profile_path();
+    if path.exists() {
+        std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -703,6 +961,14 @@ fn main() {
             inspect_learning,
             import_learning,
             transfer_history,
+            accuracy_score,
+            recent_learned,
+            forget_learned_item,
+            base_profile_info,
+            export_kanmli_profile,
+            use_writing_as_base,
+            import_kanmli_profile,
+            remove_base_profile,
             open_url,
             keyboard_status,
             switch_icon_visible,
@@ -710,7 +976,7 @@ fn main() {
             about
         ])
         .run(tauri::generate_context!())
-        .expect("Type3arabi Settings failed to start");
+        .expect("Kanmli Settings failed to start");
 }
 
 #[cfg(test)]

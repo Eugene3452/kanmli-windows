@@ -1,0 +1,79 @@
+name: Windows Build (Kanmli TSF IME)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test-portable:
+    name: Portable Rust tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test kanmli-core (profiles, scoring, word list, learner)
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: Test patched engine & data crates
+        run: cargo test --manifest-path vendor/type3arabi-1.1.5/Cargo.toml -p t3a-engine -p t3a-data
+
+      - name: Test portable TIP modules (ids, azerty, keyrouter, traymenu, anchor)
+        run: cargo test --manifest-path vendor/type3arabi-1.1.5/Cargo.toml -p t3a-tip --lib
+
+  build-windows-msi:
+    name: Build Kanmli Windows DLLs + Settings + MSI
+    runs-on: windows-latest
+    needs: test-portable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc, i686-pc-windows-msvc
+
+      - name: Install WiX 5.0.2 and cargo-about
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          cargo install cargo-about --version 0.9.2 --locked --features cli
+
+      - name: Fetch and SHA-256 verify type3arabi.dat model
+        shell: pwsh
+        working-directory: vendor/type3arabi-1.1.5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/fetch-model.ps1 -Out target/type3arabi-release.dat
+
+      - name: Validate default word list
+        shell: pwsh
+        run: |
+          cargo run --manifest-path core/Cargo.toml --bin kanmli-profile -- check-words data/default-words.tsv
+
+      - name: Build x64/x86 TIP DLLs, hotkey companion, Settings app, and MSI
+        shell: pwsh
+        working-directory: vendor/type3arabi-1.1.5
+        run: ./scripts/build-installer.ps1 -Data target/type3arabi-release.dat
+
+      - name: Upload Kanmli Windows MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kanmli-windows-msi
+          path: vendor/type3arabi-1.1.5/target/installer/Kanmli-*.msi
+          if-no-files-found: error

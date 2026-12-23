@@ -28,7 +28,7 @@ pub mod switcher {
         let base = if arabic_ui {
             "اكتب عربي: انقر للكتابة بالعربية، وانقر مرة أخرى للرجوع"
         } else {
-            "Type3arabi: click to type Arabic, click again to switch back"
+            "Kanmli: click to type Arabic, click again to switch back"
         };
         let mut t = match hotkey {
             // U+200E keeps a Latin chord in its own order after Arabic text.
@@ -46,7 +46,7 @@ pub mod switcher {
     pub fn menu(arabic_ui: bool, hotkey: Option<&str>) -> Vec<(u32, String)> {
         let t = |en: &str, ar: &str| if arabic_ui { ar } else { en }.to_string();
         let mut switch = t(
-            "Switch to or from Type3arabi",
+            "Switch to or from Kanmli",
             "التبديل إلى «اكتب عربي» أو منه",
         );
         if let Some(k) = hotkey {
@@ -96,7 +96,7 @@ pub fn stray_arabic_layout(layout: &str, keep: &[String]) -> bool {
         && !keep.iter().any(|k| k.eq_ignore_ascii_case(layout))
 }
 
-/// The Arabic keyboard the hotkey switches to, from the session's loaded HKLs (raw values). Type3arabi
+/// The Arabic keyboard the hotkey switches to, from the session's loaded HKLs (raw values). Kanmli
 /// runs on Windows' hidden non-Arabic base layout under Arabic (e.g. 0x04090401), so that one wins
 /// over a real Arabic layout (0x04010401 = Arabic 101) whatever the load order.
 pub fn arabic_hotkey_target(loaded: &[usize]) -> Option<usize> {
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn only_unchosen_arabic_layouts_are_strays() {
         let tip =
-            "0401:{8A4B9277-1E2E-45E0-92A2-83FED833D8BF}{90D49398-54D3-4F08-9C15-0B38D0820A87}";
+            "0401:{97364E8A-D6FB-4FA6-874E-4EFBD7765CB3}{97882F40-77F6-4972-A6EA-F71397876532}";
         let only_tip = vec![tip.to_string()];
         assert!(stray_arabic_layout("0401:00000401", &only_tip));
         assert!(!stray_arabic_layout("0401:00000409", &only_tip)); // hidden base layout
@@ -249,7 +249,7 @@ mod tests {
         use switcher::*;
         assert_eq!(
             tooltip(false, Some("Ctrl+Alt+A")),
-            "Type3arabi: click to type Arabic, click again to switch back (Ctrl+Alt+A)"
+            "Kanmli: click to type Arabic, click again to switch back (Ctrl+Alt+A)"
         );
         // "اكتب عربي" U+0627 U+0643 U+062A U+0628 U+0020 U+0639 U+0631 U+0628 U+064A; U+200E before the chord.
         let ar = tooltip(true, Some("Ctrl+Alt+A"));
@@ -266,7 +266,7 @@ mod tests {
             m[0],
             (
                 CMD_SWITCH,
-                "Switch to or from Type3arabi\tCtrl+Alt+A".into()
+                "Switch to or from Kanmli\tCtrl+Alt+A".into()
             )
         );
         assert_eq!(m.last().unwrap().0, CMD_HIDE);

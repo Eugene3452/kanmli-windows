@@ -1,5 +1,5 @@
-# Type3arabi user configuration — defaults (docs/13-config-schema.md).
-# Written by the Settings app to %LOCALAPPDATA%\Type3arabi\config.toml. Tests assert the engine's
+# Kanmli user configuration — defaults.
+# Written by Kanmli Settings to %LOCALAPPDATA%\Kanmli\config.toml. Tests assert the engine's
 # built-in defaults equal this file.
 schema = 1
 
@@ -11,6 +11,7 @@ global_hotkey = "Ctrl+Alt+A"
 
 [typing]
 latin_layout = "auto"
+azerty_digit_row = true
 inline_preview = "arabic"
 candidates_per_page = 7
 predictive_completions = true
@@ -20,7 +21,8 @@ commit_on_focus_loss = "preview"
 latin_in_url_email = true
 
 [dialect]
-profile = "auto"
+profile = "MAG"
+previous = "MSA"
 seed_from_region = true
 
 [style]
@@ -47,7 +49,7 @@ font_size = 18
 footer_hints = "auto"
 show_dialect_badge = true
 tray_icon = true             # the ع / A mode icon and its menu in the taskbar (docs/05 §6)
-switch_icon = true           # the always-visible Type3arabi icon: one click to switch to it (docs/05 §6.2)
+switch_icon = true           # the always-visible Kanmli icon: one click to switch to it (docs/05 §6.2)
 
 [apps]
 excluded = []
@@ -59,6 +61,7 @@ rtl_assist_classes = ["Edit", "RichEdit20W", "RICHEDIT50W"]
 commit_latin = "Shift+Space"
 open_tashkeel = "Tab"
 commit_harakat = "Ctrl+Enter"
+toggle_dialect = "Ctrl+Shift+D"
 
 [shortcuts]
 # Custom typing shortcuts (overrides only). presets: ids of built-in presets (see docs/13).

@@ -5,3 +5,5 @@ dist/
 models/*.dat
 # macOS
 .DS_Store
+
+**/target/

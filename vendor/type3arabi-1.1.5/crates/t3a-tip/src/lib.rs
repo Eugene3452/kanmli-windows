@@ -7,6 +7,7 @@
 //! AGENTS.md R1: every exported function and COM method body goes through `guard()`.
 
 pub mod anchor;
+pub mod azerty;
 pub mod ids;
 pub mod keyrouter;
 pub mod traymenu;

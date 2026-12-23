@@ -1,10 +1,10 @@
 //! The always-visible switch icon (docs/05 §6.2, `appearance.switch_icon`): a notification-area icon
 //! owned by the companion, so that someone who does not know Ctrl+Alt+A (or Win+Space) can reach
-//! Type3arabi with one click, even before they have used it once. The ع / A mode icon of the input
+//! Kanmli with one click, even before they have used it once. The ع / A mode icon of the input
 //! indicator (t3a-tip `langbar.rs`) is still the mode icon; this one only switches keyboards.
 //!
-//! Left click: back to the app the user was in, switched to Type3arabi (or, if it already uses
-//! Type3arabi, back to the keyboard it had, English first), exactly as the global hotkey does.
+//! Left click: back to the app the user was in, switched to Kanmli (or, if it already uses
+//! Kanmli, back to the keyboard it had, English first), exactly as the global hotkey does.
 //! Clicking the icon makes the taskbar (or the overflow) the foreground window, so the app is the
 //! one that was in front when the pointer reached the icon, else the highest app window in the
 //! z-order (`last_app_window`); the switch runs 150 ms later, once the overflow has closed
@@ -375,7 +375,7 @@ pub fn menu(hwnd: HWND, x: i32, y: i32, hotkey: Option<&str>) -> Option<u32> {
 pub fn open_settings(page: Option<&str>) {
     let Some(exe) = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("Type3arabi Settings.exe")))
+        .and_then(|p| p.parent().map(|d| d.join("Kanmli Settings.exe")))
         .filter(|p| p.exists())
     else {
         t3a_paths::log_error("switch icon: the Settings app was not found");

@@ -1,6 +1,6 @@
 [package]
 name = "t3a-tip"
-description = "Type3arabi TSF Text Input Processor (in-proc COM DLL, Windows)"
+description = "Kanmli TSF Text Input Processor (in-proc COM DLL, Windows)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 t3a-engine = { workspace = true }
 t3a-data = { workspace = true, features = ["mmap"] }
+kanmli-core = { path = "../../../../core" }
 
 [target.'cfg(windows)'.dependencies]
 t3a-ui = { workspace = true }

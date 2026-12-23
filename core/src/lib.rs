@@ -25,7 +25,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-mod learn;
+pub mod learn;
 pub mod profile;
 pub mod score;
 pub mod words;

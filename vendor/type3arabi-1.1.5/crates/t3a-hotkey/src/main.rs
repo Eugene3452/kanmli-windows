@@ -13,7 +13,7 @@
 //! foreground window between the Arabic (Type3arabi) keyboard and the last non-Arabic one (English
 //! first) via WM_INPUTLANGCHANGEREQUEST. A click on the switch icon does the same for the app the user
 //! was in (switch_icon.rs). No hooks (R5). The Settings app posts `WM_APP_RELOAD` to the window class
-//! `Type3arabi_Hotkey` after changing settings (a hidden top-level window since 1.1.5, so it can own
+//! `Kanmli_Hotkey` after changing settings (a hidden top-level window since 1.1.5, so it can own
 //! the notification icon; message-only before). Tidy-up: checks at start, 20 s, 1 min and 3 min, then
 //! every 5 minutes if `privacy.remove_stray_keyboards` is on. Each check compares the session's loaded
 //! layouts (one user32 call) and runs `profile::tidy` only when they changed, so an Arabic 101 that
@@ -156,9 +156,9 @@ mod win {
     fn restart_warning() {
         // The message box lays text out left to right: a trailing RLM (U+200F) after each Arabic line keeps
         // its final period at the end of the Arabic sentence instead of its start (Owner, 2026-09-25).
-        let text = "Type3arabi is installed and works in apps you open from now on.\n\n\
+        let text = "Kanmli is installed and works in apps you open from now on.\n\n\
             Until you restart (or sign out and back in), apps that were already open may not \
-            list Type3arabi, may keep an older version, or may need to be reopened. If typing \
+            list Kanmli, may keep an older version, or may need to be reopened. If typing \
             behaves oddly, restart first.\n\n\
             تم تثبيت «اكتب عربي» ويعمل في البرامج التي تفتحها من الآن.\u{200F}\n\
             إلى أن تعيد تشغيل الجهاز (أو تسجّل الخروج ثم الدخول)، قد لا تظهر لوحة «اكتب عربي» في البرامج \
@@ -169,7 +169,7 @@ mod win {
             MessageBoxW(
                 None,
                 PCWSTR(t.as_ptr()),
-                w!("Type3arabi — restart recommended"),
+                w!("Kanmli — restart recommended"),
                 MB_OK | MB_ICONINFORMATION,
             );
         }
@@ -397,13 +397,13 @@ mod win {
     fn run_companion() -> i32 {
         // SAFETY: single-instance mutex, message-only window and a standard message loop.
         unsafe {
-            let _mutex = CreateMutexW(None, true, w!("Local\\Type3arabi.Hotkey"));
+            let _mutex = CreateMutexW(None, true, w!("Local\\Kanmli.Hotkey"));
             if GetLastError() == ERROR_ALREADY_EXISTS {
                 let _ = t3a_hotkey::profile::tidy();
                 return 0;
             }
             let hinst = GetModuleHandleW(None).unwrap_or_default();
-            let class = w!("Type3arabi_Hotkey");
+            let class = w!("Kanmli_Hotkey");
             let wc = WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
                 hInstance: hinst.into(),

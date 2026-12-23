@@ -23,8 +23,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$Clsid = "{8A4B9277-1E2E-45E0-92A2-83FED833D8BF}"
-$ProfileGuid = "{90D49398-54D3-4F08-9C15-0B38D0820A87}"
+$Clsid = "{97364E8A-D6FB-4FA6-874E-4EFBD7765CB3}"
+$ProfileGuid = "{97882F40-77F6-4972-A6EA-F71397876532}"
 $Tip = "0401:$Clsid$ProfileGuid"
 $InstallDir = Join-Path $env:ProgramW6432 "Type3arabi"
 if (-not $env:ProgramW6432) { $InstallDir = Join-Path $env:ProgramFiles "Type3arabi" }

@@ -2,13 +2,17 @@
 
 use std::path::PathBuf;
 
-pub const APP_DIR_NAME: &str = "Type3arabi";
+pub const APP_DIR_NAME: &str = "Kanmli";
 pub const DATA_FILE_NAME: &str = "type3arabi.dat";
+pub const DEFAULT_WORDS_FILE_NAME: &str = "default-words.tsv";
 pub const CONFIG_FILE_NAME: &str = "config.toml";
 pub const STATE_FILE_NAME: &str = "state.toml";
 pub const USER_SUBDIR: &str = "user";
+pub const BACKUPS_SUBDIR: &str = "backups";
 pub const JOURNAL_FILE_NAME: &str = "journal.t3j";
 pub const SNAPSHOT_FILE_NAME: &str = "snapshot.t3u";
+pub const BASE_PROFILE_FILE_NAME: &str = "base.kanmli";
+pub const SCORE_FILE_NAME: &str = "score.tsv";
 pub const LOG_SUBDIR: &str = "logs";
 pub const ERROR_LOG_NAME: &str = "errors.log";
 pub const ERROR_LOG_MAX_BYTES: u64 = 256 * 1024;
@@ -17,7 +21,7 @@ pub const HOTKEY_STATUS_NAME: &str = "hotkey-status.txt";
 /// SDDL SIDs granted read access to the user dir.
 pub const APPCONTAINER_SIDS: [&str; 2] = ["S-1-15-2-1", "S-1-15-2-2"];
 /// Named mutex for journal compaction (docs/03 §9.4).
-pub const COMPACTION_MUTEX: &str = "Local\\Type3arabi.UserStore";
+pub const COMPACTION_MUTEX: &str = "Local\\Kanmli.UserStore";
 
 #[cfg(windows)]
 pub fn install_dir() -> PathBuf {
@@ -39,6 +43,10 @@ pub fn install_dir() -> PathBuf {
 
 pub fn data_file_path() -> PathBuf {
     install_dir().join(DATA_FILE_NAME)
+}
+
+pub fn default_words_path() -> PathBuf {
+    install_dir().join(DEFAULT_WORDS_FILE_NAME)
 }
 
 #[cfg(windows)]
@@ -63,6 +71,14 @@ pub fn user_dir() -> PathBuf {
 
 pub fn user_store_dir() -> PathBuf {
     user_dir().join(USER_SUBDIR)
+}
+
+pub fn backups_dir() -> PathBuf {
+    user_dir().join(BACKUPS_SUBDIR)
+}
+
+pub fn base_profile_path() -> PathBuf {
+    user_store_dir().join(BASE_PROFILE_FILE_NAME)
 }
 
 pub fn logs_dir() -> PathBuf {
@@ -198,9 +214,9 @@ mod tests {
     #[test]
     fn test_paths_sane() {
         let idir = install_dir();
-        assert!(idir.to_string_lossy().contains("Type3arabi"));
+        assert!(idir.to_string_lossy().contains("Kanmli"));
         let udir = user_dir();
-        assert!(udir.to_string_lossy().contains("Type3arabi"));
+        assert!(udir.to_string_lossy().contains("Kanmli"));
         let data_path = data_file_path();
         assert!(data_path.ends_with(DATA_FILE_NAME));
     }

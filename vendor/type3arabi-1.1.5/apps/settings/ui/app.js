@@ -1,4 +1,4 @@
-// Type3arabi Settings UI. All reads/writes go through the Rust commands (src/main.rs).
+// Kanmli Settings UI. All reads/writes go through the Rust commands (src/main.rs).
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -191,7 +191,7 @@ $$('input[data-kind]').forEach((el) => {
         same($('[data-key="mode_toggle"]')?.value));
     if (!ok || clash) {
       const [whyAr, whyEn] = clash
-        ? ["مستخدم لإجراء آخر في «اكتب عربي»", "it is already used by another Type3arabi shortcut"]
+        ? ["مستخدم لإجراء آخر في «كنملي»", "it is already used by another Kanmli shortcut"]
         : problem;
       status(`لا يمكن استخدام «${chord}»: ${whyAr}. جرّب اختصاراً آخر أو Esc للإلغاء.\u200F`, `"${chord}" can't be used: ${whyEn}. Try another, or press Esc.`, "err");
       return; // keep waiting; nothing is stored
@@ -218,8 +218,8 @@ $('[data-key="global_hotkey_enabled"]').addEventListener("change", (e) => {
 let presets = [];
 let scKind = "letter";
 const SC_HELP = {
-  letter: ["تُقرأ هذه الأحرف اللاتينية دائماً هكذا، في أي كلمة، بدلاً من قراءات «اكتب عربي» المعتادة.",
-    "These Latin letters are always read this way, inside any word, instead of Type3arabi's usual readings."],
+  letter: ["تُقرأ هذه الأحرف اللاتينية دائماً هكذا، في أي كلمة، بدلاً من قراءات «كنملي» المعتادة.",
+    "These Latin letters are always read this way, inside any word, instead of Kanmli's usual readings."],
   word: ["عندما تكتب هذه الكلمة وحدها يظهر نصّك أولاً. تبقى الاقتراحات الأخرى في القائمة.",
     "When you type this word on its own, your text comes first. The other suggestions stay in the list."],
 };
@@ -407,7 +407,7 @@ $("#wipe").addEventListener("click", async () => {
   if (!confirm("نسيان كل الكلمات والاختيارات المتعلَّمة؟\u200F\nForget every learned word and choice?")) return;
   try {
     await invoke("wipe_learning");
-    status("تم نسيان كل ما تعلّمه «اكتب عربي»", "Everything learned was forgotten", "ok");
+    status("تم نسيان كل ما تعلّمه «كنملي»", "Everything learned was forgotten", "ok");
   } catch (e) {
     status("", String(e), "err");
   }
@@ -520,7 +520,7 @@ async function refreshKeyboard() {
 $("#add-keyboard").addEventListener("click", async () => {
   try {
     await invoke("add_keyboard");
-    status("تمت إضافة «اكتب عربي» إلى لوحات المفاتيح — اضغط Win+Space", "Type3arabi was added to your keyboards — press Win+Space", "ok");
+    status("تمت إضافة «كنملي» إلى لوحات المفاتيح — اضغط Win+Space", "Kanmli was added to your keyboards — press Win+Space", "ok");
   } catch (e) {
     status("", String(e), "err");
   }
@@ -535,7 +535,111 @@ async function refreshSettings() {
   try { s = await invoke("get_settings"); } catch { return; }
   if (JSON.stringify(s) !== JSON.stringify(current)) fillSaved(s);
 }
-window.addEventListener("focus", () => { refreshKeyboard(); refreshSettings(); });
+window.addEventListener("focus", () => { refreshKeyboard(); refreshSettings(); refreshKanmli(); });
+
+// ---- Kanmli: accuracy score, recently learned, and .kanmli writing profiles
+let kanmliLoadAsBase = true;
+async function refreshKanmli() {
+  try {
+    const sc = await invoke("accuracy_score", { days: 7 });
+    const el = $("#kanmli-score");
+    if (el) {
+      el.textContent = sc.percent == null
+        ? "لا توجد بيانات بعد / No data yet"
+        : `${sc.percent}% (${sc.kept}/${sc.committed})`;
+    }
+  } catch { /* ignore */ }
+  try {
+    const b = await invoke("base_profile_info");
+    const el = $("#kanmli-base");
+    const rmRow = $("#kanmli-remove-base-row");
+    if (el) {
+      el.textContent = b.active
+        ? `${b.chosen} chosen · ${b.rejected} rejected · ${b.latin} latin · ${b.often} often`
+        : "غير مفعّل / None";
+    }
+    if (rmRow) rmRow.hidden = !b.active;
+  } catch { /* ignore */ }
+  try {
+    const items = await invoke("recent_learned", { limit: 20 });
+    const box = $("#kanmli-recent");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "history__empty";
+      empty.textContent = "لم يتعلّم كنملي أي كلمات بعد / Nothing learned yet";
+      box.append(empty);
+      return;
+    }
+    for (const it of items) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.setAttribute("role", "listitem");
+      const label = document.createElement("span");
+      label.textContent = `${it.latin} → ${it.word}`;
+      const btn = document.createElement("button");
+      btn.className = "secondary";
+      btn.textContent = "نسيان / Forget";
+      btn.addEventListener("click", async () => {
+        try {
+          await invoke("forget_learned_item", { latin: it.latin, word: it.word });
+          refreshKanmli();
+        } catch (e) { status("", String(e), "err"); }
+      });
+      row.append(label, btn);
+      box.append(row);
+    }
+  } catch { /* ignore */ }
+}
+
+$("#kanmli-export")?.addEventListener("click", async () => {
+  try {
+    const r = await invoke("export_kanmli_profile");
+    status(
+      `تم الحفظ (${r.entries} عنصر) في ${r.profile_path}`,
+      `Saved ${r.entries} entries to ${r.profile_path} (+ listing ${r.listing_path})`,
+      "ok"
+    );
+  } catch (e) { status("", String(e), "err"); }
+});
+$("#kanmli-use-base")?.addEventListener("click", async () => {
+  try {
+    await invoke("use_writing_as_base");
+    status("تم اعتماد كتابتك كملف أساس", "Your writing is now the base profile (backup created)", "ok");
+    refreshKanmli();
+  } catch (e) { status("", String(e), "err"); }
+});
+$("#kanmli-load-base")?.addEventListener("click", () => {
+  kanmliLoadAsBase = true;
+  $("#kanmli-file")?.click();
+});
+$("#kanmli-load-merge")?.addEventListener("click", () => {
+  kanmliLoadAsBase = false;
+  $("#kanmli-file")?.click();
+});
+$("#kanmli-file")?.addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const text = await f.text();
+    const count = await invoke("import_kanmli_profile", { text, asBase: kanmliLoadAsBase });
+    status(
+      `تم تحميل ${count} عنصر من ${f.name}`,
+      `Loaded ${count} entries from ${f.name} (${kanmliLoadAsBase ? "as base" : "merged"})`,
+      "ok"
+    );
+    refreshKanmli();
+  } catch (err) { status("", String(err), "err"); }
+});
+$("#kanmli-remove-base")?.addEventListener("click", async () => {
+  try {
+    await invoke("remove_base_profile");
+    status("تمت إزالة ملف الأساس", "Base profile removed (backup created)", "ok");
+    refreshKanmli();
+  } catch (e) { status("", String(e), "err"); }
+});
 
 // ---- startup
 (async () => {
@@ -544,6 +648,7 @@ window.addEventListener("focus", () => { refreshKeyboard(); refreshSettings(); }
   fillSaved(await invoke("get_settings"));
   try { const page = await invoke("initial_page"); if (page) showPage(page); } catch { /* first page */ }
   refreshKeyboard();
+  refreshKanmli();
   const a = await invoke("about");
   $("#about-info").innerHTML = "";
   for (const [k, v] of [["الإصدار / Version", a.version], ["الإعدادات / Settings file", a.config_path], ["البيانات / Data", a.data_file]]) {

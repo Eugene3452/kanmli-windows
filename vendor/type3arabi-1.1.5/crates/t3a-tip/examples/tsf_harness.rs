@@ -20,7 +20,7 @@ fn main() {
     let exe = std::env::current_exe().unwrap_or_default();
     if exe
         .file_name()
-        .is_some_and(|n| n == "Type3arabi Settings.exe")
+        .is_some_and(|n| n == "Kanmli Settings.exe")
     {
         if let Some(dir) = std::env::var_os("LOCALAPPDATA") {
             let args: Vec<String> = std::env::args().skip(1).collect();
@@ -185,7 +185,7 @@ mod harness {
 
     /// File the stand-in Settings app writes when it is started.
     pub fn settings_marker(local_app_data: &std::path::Path) -> std::path::PathBuf {
-        local_app_data.join("Type3arabi").join("settings-opened")
+        local_app_data.join("Kanmli").join("settings-opened")
     }
 
     /// Our own popup: another process (e.g. an app using the installed Type3arabi) may have a
@@ -198,7 +198,7 @@ mod harness {
                 let h = FindWindowExW(
                     None,
                     after,
-                    w!("Type3arabi_CandidateWindow"),
+                    w!("Kanmli_CandidateWindow"),
                     PCWSTR::null(),
                 )
                 .ok()?;
@@ -518,7 +518,7 @@ mod harness {
         if tray_button(tm).is_some() {
             return Err("button still there after Hide".into());
         }
-        let cfg = local.join("Type3arabi").join("config.toml");
+        let cfg = local.join("Kanmli").join("config.toml");
         let text = std::fs::read_to_string(&cfg).map_err(|e| format!("config: {e}"))?;
         if !text.contains("tray_icon = false") {
             return Err("Hide did not write tray_icon = false".into());
@@ -783,18 +783,18 @@ mod harness {
         }
         // Never touch the real user's learning store: point %LOCALAPPDATA% at a fresh temp dir.
         let sandbox = std::env::temp_dir().join(format!("t3a-harness-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(sandbox.join("Type3arabi"));
+        let _ = std::fs::create_dir_all(sandbox.join("Kanmli"));
         // Learning off: scenarios must not depend on each other's commits (sticky choices).
         let _ = std::fs::write(
-            sandbox.join("Type3arabi").join("config.toml"),
+            sandbox.join("Kanmli").join("config.toml"),
             HARNESS_CONFIG,
         );
         std::env::set_var("LOCALAPPDATA", &sandbox);
         // Never switch the signed-in user's real Arabic/Latin mode (a per-process shared-mode compartment).
         std::env::set_var("T3A_MODE_ISOLATE", "1");
-        // The TIP starts "Type3arabi Settings.exe" found next to its module (here, this exe).
+        // The TIP starts "Kanmli Settings.exe" found next to its module (here, this exe).
         let stand_in = std::env::current_exe()
-            .map(|p| p.with_file_name("Type3arabi Settings.exe"))
+            .map(|p| p.with_file_name("Kanmli Settings.exe"))
             .unwrap_or_default();
         let _ = std::fs::copy(std::env::current_exe().unwrap_or_default(), &stand_in);
         let code = run_in_sandbox();

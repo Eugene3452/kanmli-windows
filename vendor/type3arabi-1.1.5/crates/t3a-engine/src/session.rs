@@ -762,16 +762,16 @@ mod tests {
 
     #[test]
     fn dialect_profile_setting_pins_the_posterior() {
-        // Regression (2026-09-24): `[dialect] profile` was parsed but never reached the engine.
+        // Default profile in Kanmli is MAG (Moroccan Darija).
         let e = Engine::builtin();
         let mut c = Config::default();
         assert_eq!(
             Session::new(&e, EngineSettings::from(&c)).dialect(),
-            dialect::DEFAULT_PRIOR
+            fixed_profile(Dialect::Mag)
         );
-        c.dialect_profile = "MAG".into();
+        c.dialect_profile = "MSA".into();
         let mut s = Session::new(&e, EngineSettings::from(&c));
-        assert_eq!(s.dialect(), fixed_profile(Dialect::Mag));
+        assert_eq!(s.dialect(), fixed_profile(Dialect::Msa));
         c.dialect_profile = "auto".into();
         s.set_settings(EngineSettings::from(&c));
         assert_eq!(s.dialect(), dialect::DEFAULT_PRIOR);
@@ -780,7 +780,9 @@ mod tests {
     #[test]
     fn raw_latin_is_always_last_and_exact() {
         let e = Engine::builtin();
-        let mut s = Session::new(&e, EngineSettings::default());
+        let mut c = Config::default();
+        c.dialect_profile = "auto".into();
+        let mut s = Session::new(&e, EngineSettings::from(&c));
         type_word(&mut s, "Mar7aba", &NoUser);
         let l = s.candidates();
         let last = l.items.last().unwrap();
@@ -1030,7 +1032,9 @@ mod tests {
             texts(s.candidates())
         );
         // Presets: g = ق (U+0642) for Gulf writers.
-        s.set_settings(with_shortcuts(&["g-qaf"], &[], &[]));
+        let mut glf = with_shortcuts(&["g-qaf"], &[], &[]);
+        glf.fixed_dialect = Some(Dialect::Glf);
+        s.set_settings(glf);
         s.reset();
         type_word(&mut s, "galb", &NoUser);
         assert_eq!(s.candidates().items[0].base, "قلب"); // U+0642 U+0644 U+0628

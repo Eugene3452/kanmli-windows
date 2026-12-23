@@ -183,21 +183,33 @@ pub struct KeyMap {
     pub open_tashkeel: Option<Chord>,
     /// Commit with harakat derived from the typed vowels (default Ctrl+Enter).
     pub commit_harakat: Option<Chord>,
+    /// Toggle between the active and previous dialect (default Ctrl+Shift+D).
+    pub toggle_dialect: Option<Chord>,
 }
 
 impl KeyMap {
     pub fn from_config(commit_latin: &str, open_tashkeel: &str, commit_harakat: &str) -> Self {
+        Self::from_config_full(commit_latin, open_tashkeel, commit_harakat, "Ctrl+Shift+D")
+    }
+
+    pub fn from_config_full(
+        commit_latin: &str,
+        open_tashkeel: &str,
+        commit_harakat: &str,
+        toggle_dialect: &str,
+    ) -> Self {
         Self {
             commit_latin: Chord::parse(commit_latin),
             open_tashkeel: Chord::parse(open_tashkeel),
             commit_harakat: Chord::parse(commit_harakat),
+            toggle_dialect: Chord::parse(toggle_dialect),
         }
     }
 }
 
 impl Default for KeyMap {
     fn default() -> Self {
-        Self::from_config("Shift+Space", "Tab", "Ctrl+Enter")
+        Self::from_config_full("Shift+Space", "Tab", "Ctrl+Enter", "Ctrl+Shift+D")
     }
 }
 
@@ -245,6 +257,8 @@ pub enum Action {
     PrevPage,
     ToggleMode,
     CommitThenToggle,
+    /// Toggle between the active dialect and the previous dialect (Ctrl+Shift+D).
+    ToggleDialect,
     Tashkeel(TashkeelCmd),
 }
 
@@ -274,6 +288,10 @@ pub fn classify(s: &RouterState, key: Key, m: Mods) -> Decision {
             Action::ToggleMode
         });
     }
+    let bound = |c: Option<Chord>| c.is_some_and(|c| c.matches(key, m));
+    if bound(s.keys.toggle_dialect) {
+        return eat(Action::ToggleDialect);
+    }
     if s.context == ContextMode::Latin {
         return match key {
             Key::Char(c) if !m.command() => eat(Action::InsertLatin(c)),
@@ -282,7 +300,6 @@ pub fn classify(s: &RouterState, key: Key, m: Mods) -> Decision {
         };
     }
     // Arabic mode
-    let bound = |c: Option<Chord>| c.is_some_and(|c| c.matches(key, m));
     if s.composing && s.popup == Popup::Tashkeel {
         return eat(match key {
             _ if bound(s.keys.commit_latin) => Action::CommitRawSpace,
@@ -740,5 +757,34 @@ mod tests {
         assert!(!shift_tap(&mut armed, true, true, 3000));
         assert!(!shift_tap(&mut armed, true, false, 3000 + SHIFT_TAP_MS + 1)); // held too long
         assert!(!shift_tap(&mut armed, true, false, 4000)); // release without press
+    }
+
+    #[test]
+    fn ctrl_shift_d_toggles_dialect_in_any_mode() {
+        let ctrl_shift = Mods {
+            ctrl: true,
+            shift: true,
+            alt: false,
+            win: false,
+            altgr: false,
+        };
+        for mode in [ContextMode::Arabic, ContextMode::Latin] {
+            for composing in [false, true] {
+                let s = st(mode, composing, Popup::Hidden);
+                assert_eq!(
+                    classify(&s, Key::Char('d'), ctrl_shift),
+                    eat(Action::ToggleDialect)
+                );
+                assert_eq!(
+                    classify(&s, Key::Char('D'), ctrl_shift),
+                    eat(Action::ToggleDialect)
+                );
+            }
+        }
+        // Off mode never intercepts
+        assert_eq!(
+            classify(&st(ContextMode::Off, false, Popup::Hidden), Key::Char('d'), ctrl_shift),
+            PASS
+        );
     }
 }

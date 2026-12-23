@@ -1,4 +1,4 @@
-//! Is the Type3arabi switch icon kept visible on the taskbar? Read-only.
+//! Is the Kanmli switch icon kept visible on the taskbar? Read-only.
 //!
 //! Windows records each notification icon the user can show or hide under
 //! `HKCU\Control Panel\NotifyIconSettings\<id>`: `ExecutablePath` (a known-folder GUID + the rest
@@ -12,7 +12,7 @@ use windows::Win32::System::Registry::{
     RRF_RT_REG_DWORD, RRF_RT_REG_SZ,
 };
 
-/// Does a recorded `ExecutablePath` belong to the installed companion (`…\Type3arabi\t3a-hotkey.exe`)?
+/// Does a recorded `ExecutablePath` belong to the installed companion (`…\Kanmli\t3a-hotkey.exe`)?
 /// Development builds (`…\target\release\t3a-hotkey.exe`) do not count.
 pub fn is_installed_companion(path: &str) -> bool {
     path.to_ascii_lowercase()
@@ -102,9 +102,9 @@ mod tests {
     #[test]
     fn only_the_installed_companion_counts() {
         assert!(is_installed_companion(
-            r"{6D809377-6AF0-444B-8957-A3773F02200E}\Type3arabi\t3a-hotkey.exe"
+            r"{6D809377-6AF0-444B-8957-A3773F02200E}\Kanmli\t3a-hotkey.exe"
         ));
-        assert!(is_installed_companion(r"D:\Apps\TYPE3ARABI\T3A-HOTKEY.EXE"));
+        assert!(is_installed_companion(r"D:\Apps\KANMLI\T3A-HOTKEY.EXE"));
         assert!(!is_installed_companion(
             r"C:\Dev\type3arabi\target\release\t3a-hotkey.exe"
         ));

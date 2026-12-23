@@ -2,12 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <title>إعدادات «اكتب عربي» — Type3arabi Settings</title>
+  <title>إعدادات كنملي — Kanmli Settings</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <nav>
-    <div class="brand"><img src="logo-mark.png" alt=""><div><b>اكتب <span>عربي</span></b><small>Type3arabi</small></div></div>
+    <div class="brand"><img src="logo-mark.png" alt=""><div><b>كنملي</b><small>Kanmli</small></div></div>
     <button data-page="keyboard" class="active">الاختصارات<small lang="en">Keyboard shortcuts</small></button>
     <button data-page="typing">الكتابة<small>Typing</small></button>
     <button data-page="shortcuts">اختصارات الكتابة<small>Typing shortcuts</small></button>
@@ -36,6 +36,10 @@
         <label>إدراج مع حركات من كتابتك<small>Insert with harakat from your vowels</small></label>
         <div class="chord"><input data-key="key_commit_harakat" data-kind="chord" readonly><button class="none">بلا</button></div>
       </div>
+      <div class="row">
+        <label>التبديل بين آخر لهجتين<small>Switch between last two dialects (Darija ⇄ Standard)</small></label>
+        <div class="chord"><input data-key="key_toggle_dialect" data-kind="chord" readonly><button class="none">بلا</button></div>
+      </div>
 
       <h2>التبديل <small>Switching</small></h2>
       <div class="row">
@@ -53,11 +57,11 @@
         <input type="checkbox" data-key="tray_icon">
       </div>
       <div class="row">
-        <label>أيقونة «اكتب عربي» الدائمة في منطقة الإشعارات<small>Always show the Type3arabi icon in the notification area: one click switches to it from any keyboard</small><small>ويندوز يضعها خلف السهم ^: <a href="#" data-goto="icon">إبقاؤها ظاهرة دائماً…</a></small><small lang="en">Windows puts it behind the ^ arrow: <a href="#" data-goto="icon">keep it always visible…</a></small></label>
+        <label>أيقونة «كنملي» الدائمة في منطقة الإشعارات<small>Always show the Kanmli icon in the notification area: one click switches to it from any keyboard</small><small>ويندوز يضعها خلف السهم ^: <a href="#" data-goto="icon">إبقاؤها ظاهرة دائماً…</a></small><small lang="en">Windows puts it behind the ^ arrow: <a href="#" data-goto="icon">keep it always visible…</a></small></label>
         <input type="checkbox" data-key="switch_icon">
       </div>
       <div class="row">
-        <label>اختصار عام لتفعيل «اكتب عربي» من أي لوحة مفاتيح<small>Global hotkey to switch to Type3arabi from any keyboard</small>
+        <label>اختصار عام لتفعيل «كنملي» من أي لوحة مفاتيح<small>Global hotkey to switch to Kanmli from any keyboard</small>
           <small id="hotkey-state" class="note" hidden></small></label>
         <div class="chord">
           <input type="checkbox" data-key="global_hotkey_enabled">
@@ -65,19 +69,19 @@
         </div>
       </div>
       <div class="row" id="keyboard-row" hidden>
-        <label>لوحة «اكتب عربي» غير مضافة لهذا المستخدم<small>Type3arabi is not in this user's keyboards (it was installed from another account)</small></label>
+        <label>لوحة «كنملي» غير مضافة لهذا المستخدم<small>Kanmli is not in this user's keyboards (it was installed from another account)</small></label>
         <button id="add-keyboard">إضافة <span lang="en">Add</span></button>
       </div>
     </section>
 
     <!-- Keep the switch icon visible (opened from the icon's menu; no nav entry) -->
     <section id="icon" class="page">
-      <h1>إبقاء أيقونة «اكتب عربي» ظاهرة <small>Keep the Type3arabi icon always visible</small></h1>
+      <h1>إبقاء أيقونة «كنملي» ظاهرة <small>Keep the Kanmli icon always visible</small></h1>
       <p class="hint"><span>ويندوز يسمح لك وحدك باختيار الأيقونات الظاهرة في شريط المهام. ثلاث خطوات:</span><span lang="en">Windows lets only you choose which icons stay on the taskbar. Three steps:</span></p>
       <ol class="steps">
         <li><b>اضغط الزر أدناه</b> — يفتح ويندوز «إعدادات شريط المهام».<small lang="en">Press the button below: Windows opens Taskbar settings.</small></li>
         <li>انزل وافتح قسم <b>«أيقونات علبة النظام الأخرى»</b>.<small lang="en">Scroll down and open <b>Other system tray icons</b>.</small></li>
-        <li>ابحث عن <b lang="en">Type3arabi</b> (بشعارنا الأزرق) وشغّله.<small lang="en">Find <b>Type3arabi</b> (our blue logo) and switch it <b>On</b>.</small></li>
+        <li>ابحث عن <b lang="en">Kanmli</b> (بشعارنا الأزرق) وشغّله.<small lang="en">Find <b>Kanmli</b> (our blue logo) and switch it <b>On</b>.</small></li>
       </ol>
       <p><button data-link="ms-settings:taskbar">افتح إعدادات شريط المهام <span lang="en">/ Open taskbar settings</span></button></p>
       <p id="icon-state" class="icon-state" role="status" aria-live="polite"></p>
@@ -97,12 +101,22 @@
       <div class="row"><label>علامات ترقيم عربية ، ؛ ؟<small>Arabic punctuation</small></label><input type="checkbox" data-key="arabic_punctuation"></div>
       <div class="row"><label>الأرقام<small>Numerals</small></label>
         <select data-key="numerals"><option value="western">0123</option><option value="eastern">٠١٢٣</option></select></div>
-      <div class="row"><label>اللهجة<small>Dialect (auto learns from what you type)</small></label>
+      <div class="row"><label>تخطيط الحروف اللاتينية<small>Latin keyboard layout for Arabizi keys</small></label>
+        <select data-key="latin_layout">
+          <option value="auto">تلقائي / Follow Latin keyboard</option>
+          <option value="azerty">فرنسي / French (AZERTY)</option>
+          <option value="us">إنجليزي / US (QWERTY)</option>
+        </select></div>
+      <div class="row"><label>صف الأرقام AZERTY: 2 3 5 6 7 8 9 بدون Shift<small>On AZERTY, top row types Arabizi digits unshifted (Shift for é " ( - è _ ç; 4 stays ')</small></label><input type="checkbox" data-key="azerty_digit_row"></div>
+      <div class="row"><label>اللهجة<small>Dialect (Darija-first; Ctrl+Shift+D toggles last two)</small></label>
         <select data-key="dialect_profile">
-          <option value="auto">تلقائي / Auto</option><option value="LEV">شامي / Levantine</option>
-          <option value="EGY">مصري / Egyptian</option><option value="GLF">خليجي / Gulf</option>
-          <option value="IRQ">عراقي / Iraqi</option><option value="MAG">مغربي / Maghrebi</option>
-          <option value="MSA">فصحى / MSA</option>
+          <option value="MAG">دارجة (مغربي) / Darija (Moroccan)</option>
+          <option value="MSA">فصحى / Standard Arabic</option>
+          <option value="EGY">مصري / Egyptian</option>
+          <option value="LEV">شامي / Levantine</option>
+          <option value="GLF">خليجي / Gulf</option>
+          <option value="IRQ">عراقي / Iraqi</option>
+          <option value="auto">تلقائي / Automatic</option>
         </select></div>
       <div class="row"><label>إظهار اسم اللهجة في القائمة<small>Show the dialect badge</small></label><input type="checkbox" data-key="show_dialect_badge"></div>
     </section>
@@ -110,7 +124,7 @@
     <!-- Typing shortcuts (docs/03 §6.7): the user's overrides only, never the engine's own table -->
     <section id="shortcuts" class="page">
       <h1>اختصارات الكتابة <small>Typing shortcuts</small></h1>
-      <p class="hint"><span>علّم «اكتب عربي» طريقتك في الكتابة. تظهر هنا تعديلاتك فقط، وكل ما عداها يعمل كالمعتاد.</span><span lang="en">Teach Type3arabi how you write. Only your own changes are listed here; everything else works as usual.</span></p>
+      <p class="hint"><span>علّم «كنملي» طريقتك في الكتابة. تظهر هنا تعديلاتك فقط، وكل ما عداها يعمل كالمعتاد.</span><span lang="en">Teach Kanmli how you write. Only your own changes are listed here; everything else works as usual.</span></p>
 
       <h2>إعدادات جاهزة <small>Presets</small></h2>
       <div class="presets" id="presets" role="list"></div>
@@ -159,9 +173,21 @@
       <div class="row"><label>تقديم آخر اختيار أولاً<small>Put your last choice first</small></label><input type="checkbox" data-key="sticky_last_choice"></div>
       <div class="row"><label>استخدام الكلمات السابقة لتحسين الاقتراح<small>Use the words before the cursor for context (never stored)</small></label><input type="checkbox" data-key="use_surrounding_text"></div>
       <div class="row"><label>إزالة لوحات المفاتيح التي لم تخترها<small>Remove keyboards you did not choose (checks every 5 minutes)</small></label><input type="checkbox" data-key="remove_stray_keyboards"></div>
-      <p class="hint"><span>قد يعيد Windows لوحة «العربية (101)» إلى قائمة <bdi>Win+Space</bdi> دون أن تختارها، غالباً بعد إعادة التشغيل. لذلك يفحص «اكتب عربي» القائمة كل 5 دقائق ويزيل لوحات المفاتيح العربية غير الموجودة في إعداداتك. لا يغيّر أي إعداد، ولا يزيل أبداً لوحة أضفتها بنفسك. إذا أوقفت هذا الخيار فلن يفحص إلا في الدقائق الأولى بعد تسجيل الدخول، وقد تبقى «العربية (101)» في القائمة إن ظهرت لاحقاً.</span><span lang="en">Windows sometimes puts an “Arabic (101)” keyboard back in the Win+Space list although you never chose it, usually after a restart. So every 5 minutes Type3arabi checks the list and removes Arabic keyboards that are not in your settings. It changes no setting and never removes a keyboard you added yourself. If you turn this off, it checks only in the first minutes after you sign in, and an Arabic (101) that appears later can stay in the list.</span></p>
+      <p class="hint"><span>قد يعيد Windows لوحة «العربية (101)» إلى قائمة <bdi>Win+Space</bdi> دون أن تختارها، غالباً بعد إعادة التشغيل. لذلك يفحص «كنملي» القائمة كل 5 دقائق ويزيل لوحات المفاتيح العربية غير الموجودة في إعداداتك. لا يغيّر أي إعداد، ولا يزيل أبداً لوحة أضفتها بنفسك. إذا أوقفت هذا الخيار فلن يفحص إلا في الدقائق الأولى بعد تسجيل الدخول، وقد تبقى «العربية (101)» في القائمة إن ظهرت لاحقاً.</span><span lang="en">Windows sometimes puts an “Arabic (101)” keyboard back in the Win+Space list although you never chose it, usually after a restart. So every 5 minutes Kanmli checks the list and removes Arabic keyboards that are not in your settings. It changes no setting and never removes a keyboard you added yourself. If you turn this off, it checks only in the first minutes after you sign in, and an Arabic (101) that appears later can stay in the list.</span></p>
+      <h2 class="sub">الدقة وملف الكتابة <small>Accuracy &amp; writing profiles (<code>.kanmli</code>)</small></h2>
+      <div class="row"><label id="kanmli-score-label">الاختيار الأول صحيح<small>First suggestion kept (last 7 days)</small></label><span id="kanmli-score">—</span></div>
+      <div class="row"><label id="kanmli-base-label">ملف الأساس (<code>base.kanmli</code>)<small>Base writing profile (never fades)</small></label><span id="kanmli-base">—</span></div>
+      <div class="row"><label>حفظ طريقتي في الكتابة (<code>.kanmli</code>)<small>Save profile + readable .txt listing to Downloads</small></label><button id="kanmli-export">حفظ / Save…</button></div>
+      <div class="row"><label>استعمال كتابتي كملف أساس<small>Promote learned words to base.kanmli (backs up first)</small></label><button id="kanmli-use-base" class="secondary">اعتماد كأساس / Use as base</button></div>
+      <div class="row"><label>تحميل ملف كتابة (<code>.kanmli</code>)<small>Load a writing profile as base or merge it</small></label>
+        <span><button id="kanmli-load-base" class="secondary">كأساس / As base…</button> <button id="kanmli-load-merge" class="secondary">دمج / Merge…</button></span>
+        <input type="file" id="kanmli-file" accept=".kanmli,.txt" hidden>
+      </div>
+      <div class="row" id="kanmli-remove-base-row" hidden><label>إزالة ملف الأساس<small>Remove base.kanmli (keeps your own learning)</small></label><button id="kanmli-remove-base" class="secondary">إزالة / Remove base</button></div>
+      <h2 class="sub">آخر ما تعلّمته <small>Recently learned (last 20)</small></h2>
+      <div class="history" id="kanmli-recent" role="list" aria-label="Recently learned"></div>
       <h2 class="sub">نقل التعلّم إلى جهاز آخر <small>Move your learning to another PC</small></h2>
-      <div class="row"><label>تصدير ما تعلّمه «اكتب عربي» إلى ملف<small>Export what Type3arabi learned to a file (saved in Downloads)</small></label><button id="export">تصدير / Export</button></div>
+      <div class="row"><label>تصدير ما تعلّمه «كنملي» إلى ملف<small>Export what Kanmli learned to a file (saved in Downloads)</small></label><button id="export">تصدير / Export</button></div>
       <div class="row"><label class="check"><input type="checkbox" id="export-settings" checked> مع إعداداتي واختصاراتي<small>Include my settings and shortcuts</small></label></div>
       <div class="row"><label>استيراد ملف تعلّم (<code>.t3learn</code>)<small>Import a learning file from another PC or account</small></label><button id="import" class="secondary">استيراد / Import…</button><input type="file" id="import-file" accept=".t3learn" hidden></div>
       <div id="import-panel" class="panel" hidden>
@@ -173,7 +199,7 @@
       </div>
       <h2 class="sub">سجل النقل <small>Transfer history</small></h2>
       <div class="history" id="history" role="list" aria-label="Transfer history"></div>
-      <div class="row danger"><label>نسيان كل ما تعلّمه «اكتب عربي»<small>Forget everything Type3arabi learned</small></label><button id="wipe">نسيان الكل / Forget</button></div>
+      <div class="row danger"><label>نسيان كل ما تعلّمه «كنملي»<small>Forget everything Kanmli learned</small></label><button id="wipe">نسيان الكل / Forget</button></div>
     </section>
 
     <!-- About -->

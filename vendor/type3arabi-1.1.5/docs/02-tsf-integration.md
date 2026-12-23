@@ -19,14 +19,14 @@ Code may be adapted only from MIT/Apache/BSD sources, with attribution in `NOTIC
 
 | Item | Value |
 |---|---|
-| TIP CLSID | `{8A4B9277-1E2E-45E0-92A2-83FED833D8BF}` |
-| Profile GUID | `{90D49398-54D3-4F08-9C15-0B38D0820A87}` |
-| Display attribute: composing (preview) | `{3F94CF8A-3689-49C9-9597-18F7435E0FE8}` |
-| Display attribute: tashkeel editing | `{5AD3E153-E0D0-41BA-8D1E-E8B312230016}` |
-| Private compartment: engine mode (Arabic/Latin) | `{62E8BEAD-7142-47C3-9555-656FC8A9E8FA}` |
-| Preserved key: mode toggle | `{35746905-7855-46BE-A409-AF7CC35C8FF7}` |
-| MSI UpgradeCode | `{C71F4AAE-43FF-47DA-B6F0-582B0611BAF6}` |
-| Spare (reserve for reconversion function provider) | `{51D93195-3C9E-4C04-BDE1-419D15F1015C}` |
+| TIP CLSID | `{97364E8A-D6FB-4FA6-874E-4EFBD7765CB3}` |
+| Profile GUID | `{97882F40-77F6-4972-A6EA-F71397876532}` |
+| Display attribute: composing (preview) | `{D31CA71E-E49C-4122-A5F5-57B460431415}` |
+| Display attribute: tashkeel editing | `{2FA1C9A8-4651-489D-AC38-3B3F432A255D}` |
+| Private compartment: engine mode (Arabic/Latin) | `{924092C0-D44A-40C3-B31F-F30B76614317}` |
+| Preserved key: mode toggle | `{108107EC-B6D2-441E-9F4F-F85BE61148F6}` |
+| MSI UpgradeCode | `{CE1FD4C5-6749-4C67-ABF9-25913CBF3712}` |
+| Spare (reserve for reconversion function provider) | `{07F0CC02-EA45-45B2-8330-007A1BB6742E}` |
 | Profile description | `Type3arabi` (Windows shows **Arabic (Saudi Arabia) · Type3arabi**; tray abbreviation **ARA**) |
 | COM ThreadingModel | `Apartment` |
 

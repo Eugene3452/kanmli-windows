@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Type3arabi MSI (docs/07 §5). Build: scripts/build-installer.ps1 (WiX v5).
+  Kanmli MSI (docs/07 §5). Build: scripts/build-installer.ps1 (WiX v5).
   Per-machine, x64 package carrying the x64 and x86 TIP DLLs (one CLSID, both registry views).
   Registration runs regsvr32 on each DLL, i.e. our DllRegisterServer, which uses TSF APIs only (R6).
   Finish page: "Restart now (recommended)" is checked; unchecking it shows a warning explaining what may
@@ -10,18 +10,18 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
      xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="$(var.ProductName)"
-           Manufacturer="Type3arabi"
+           Manufacturer="Kanmli"
            Version="$(var.Version)"
-           UpgradeCode="C71F4AAE-43FF-47DA-B6F0-582B0611BAF6"
+           UpgradeCode="CE1FD4C5-6749-4C67-ABF9-25913CBF3712"
            Scope="perMachine"
            Compressed="yes">
 
     <!-- Same-version upgrades: release candidates (1.0.0-rc.N => MSI 1.0.0.N; the 4th field is ignored in
          version comparisons) and the final 1.0.0 replace each other. -->
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Type3arabi is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Kanmli is already installed." />
     <MediaTemplate EmbedCab="yes" />
-    <Icon Id="Type3arabi.ico" SourceFile="$(var.Payload)\icon.ico" />
-    <Property Id="ARPPRODUCTICON" Value="Type3arabi.ico" />
+    <Icon Id="Kanmli.ico" SourceFile="$(var.Payload)\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Kanmli.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://type3arabi.com/" />
     <Property Id="ARPHELPLINK" Value="https://github.com/ArabSeven/type3arabi/issues" />
     <!-- Uninstall with a choice (Owner, 2026-09-26). Windows removes an MSI from Settings > Apps with a
@@ -43,7 +43,7 @@
     <Property Id="REBOOT" Value="ReallySuppress" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Type3arabi">
+      <Directory Id="INSTALLFOLDER" Name="Kanmli">
         <Directory Id="X64DIR" Name="x64" />
         <Directory Id="X86DIR" Name="x86" />
       </Directory>
@@ -65,6 +65,9 @@
       <Component Id="Data">
         <File Id="DataFile" Source="$(var.Payload)\type3arabi.dat" KeyPath="yes" />
       </Component>
+      <Component Id="DefaultWords">
+        <File Id="DefaultWordsFile" Source="$(var.Payload)\default-words.tsv" KeyPath="yes" />
+      </Component>
       <Component Id="Notice">
         <File Id="NoticeFile" Source="$(var.Payload)\NOTICE.md" KeyPath="yes" />
       </Component>
@@ -84,9 +87,9 @@
         <File Id="HotkeyExe" Source="$(var.Payload)\t3a-hotkey.exe" KeyPath="yes" />
         <!-- The companion exits at once if the user disabled the global hotkey (docs/02 §11). -->
         <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run"
-                       Name="Type3arabi Hotkey" Type="string" Value="&quot;[#HotkeyExe]&quot;" />
+                       Name="Kanmli Hotkey" Type="string" Value="&quot;[#HotkeyExe]&quot;" />
         <!-- Our own key (desktop-shortcut marker): gone after uninstall, even if left empty. -->
-        <RemoveRegistryKey Action="removeOnUninstall" Root="HKLM" Key="Software\Type3arabi" />
+        <RemoveRegistryKey Action="removeOnUninstall" Root="HKLM" Key="Software\Kanmli" />
         <!-- Learned words and settings, only when ERASEUSERDATA=1: the paths are set by the SetProperty
              actions below and stay empty otherwise (RemoveFolderEx then does nothing). -->
         <util:RemoveFolderEx Id="EraseLocal" On="uninstall" Property="T3ERASE_LOCAL" />
@@ -95,7 +98,7 @@
       </Component>
       <!-- The Apps entry (see ARPSYSTEMCOMPONENT): Uninstall = this package in full UI. -->
       <Component Id="ArpEntry">
-        <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Type3arabi" ForceDeleteOnUninstall="yes">
+        <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\Kanmli" ForceDeleteOnUninstall="yes">
           <RegistryValue Name="DisplayName" Type="string" Value="[ProductName]" KeyPath="yes" />
           <RegistryValue Name="DisplayVersion" Type="string" Value="[ProductVersion]" />
           <RegistryValue Name="Publisher" Type="string" Value="[Manufacturer]" />
@@ -110,21 +113,21 @@
         </RegistryKey>
       </Component>
       <Component Id="Settings">
-        <File Id="SettingsExe" Name="Type3arabi Settings.exe" Source="$(var.Payload)\Type3arabi Settings.exe" KeyPath="yes">
-          <Shortcut Id="SettingsShortcut" Directory="ProgramMenuFolder" Name="Type3arabi Settings"
-                    Description="Shortcuts, typing and diacritics options for Type3arabi"
-                    WorkingDirectory="INSTALLFOLDER" Icon="Type3arabi.ico" Advertise="yes" />
+        <File Id="SettingsExe" Name="Kanmli Settings.exe" Source="$(var.Payload)\Kanmli Settings.exe" KeyPath="yes">
+          <Shortcut Id="SettingsShortcut" Directory="ProgramMenuFolder" Name="Kanmli Settings"
+                    Description="Shortcuts, AZERTY, Darija, and writing profiles for Kanmli"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Kanmli.ico" Advertise="yes" />
         </File>
       </Component>
       <Component Id="DesktopShortcut" Directory="DesktopFolder" Condition="DESKTOPSHORTCUT = 1">
-        <Shortcut Id="SettingsDesktopShortcut" Name="Type3arabi Settings" Target="[#SettingsExe]"
-                  Description="Shortcuts, typing and diacritics options for Type3arabi"
-                  WorkingDirectory="INSTALLFOLDER" Icon="Type3arabi.ico" />
-        <RegistryValue Root="HKLM" Key="Software\Type3arabi" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut Id="SettingsDesktopShortcut" Name="Kanmli Settings" Target="[#SettingsExe]"
+                  Description="Shortcuts, AZERTY, Darija, and writing profiles for Kanmli"
+                  WorkingDirectory="INSTALLFOLDER" Icon="Kanmli.ico" />
+        <RegistryValue Root="HKLM" Key="Software\Kanmli" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 
-    <Feature Id="Main" Title="Type3arabi" Level="1">
+    <Feature Id="Main" Title="Kanmli" Level="1">
       <ComponentGroupRef Id="Core" />
     </Feature>
 
@@ -154,7 +157,7 @@
 
     <!-- ===== Finish page actions ===== -->
     <CustomAction Id="SetRestartCmd" Property="WixQuietExec64CmdLine"
-                  Value="&quot;[System64Folder]shutdown.exe&quot; /r /t 20 /c &quot;Restarting to finish installing Type3arabi.&quot;" />
+                  Value="&quot;[System64Folder]shutdown.exe&quot; /r /t 20 /c &quot;Restarting to finish installing Kanmli.&quot;" />
     <CustomAction Id="RestartNow" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64"
                   Execute="immediate" Return="ignore" />
     <CustomAction Id="RestartWarning" Directory="INSTALLFOLDER" Execute="immediate" Return="asyncNoWait"
@@ -164,11 +167,11 @@
          InstallValidate, and an uninstall started from T3RemoveDlg (Remove event) only gets REMOVE="ALL" at
          InstallValidate, so the paths stayed empty (Owner, 2026-09-26). RemoveFolderEx acts only when its
          component (Hotkey) is removed, i.e. on a real uninstall. -->
-    <SetProperty Id="T3ERASE_LOCAL" Value="[LocalAppDataFolder]Type3arabi" Before="Wix4RemoveFoldersEx_X64"
+    <SetProperty Id="T3ERASE_LOCAL" Value="[LocalAppDataFolder]Kanmli" Before="Wix4RemoveFoldersEx_X64"
                  Sequence="execute" Condition="ERASEUSERDATA = 1 AND NOT UPGRADINGPRODUCTCODE" />
-    <SetProperty Id="T3ERASE_WEBVIEW" Value="[LocalAppDataFolder]com.type3arabi.settings" Before="Wix4RemoveFoldersEx_X64"
+    <SetProperty Id="T3ERASE_WEBVIEW" Value="[LocalAppDataFolder]org.kanmli.settings" Before="Wix4RemoveFoldersEx_X64"
                  Sequence="execute" Condition="ERASEUSERDATA = 1 AND NOT UPGRADINGPRODUCTCODE" />
-    <SetProperty Id="T3ERASE_ROAMING" Value="[AppDataFolder]Type3arabi" Before="Wix4RemoveFoldersEx_X64"
+    <SetProperty Id="T3ERASE_ROAMING" Value="[AppDataFolder]Kanmli" Before="Wix4RemoveFoldersEx_X64"
                  Sequence="execute" Condition="ERASEUSERDATA = 1 AND NOT UPGRADINGPRODUCTCODE" />
 
     <InstallExecuteSequence>
@@ -190,28 +193,28 @@
     <WixVariable Id="WixUIDialogBmp" Value="$(var.Payload)\WixUIDialog.bmp" />
     <WixVariable Id="WixUIBannerBmp" Value="$(var.Payload)\WixUIBanner.bmp" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT"
-              Value="Restart now (recommended) — apps that are already open load Type3arabi after a restart." />
+              Value="Restart now (recommended) — apps that are already open load Kanmli after a restart." />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT"
-              Value="Type3arabi is installed. Press Win+Space and choose Arabic (Saudi Arabia) · Type3arabi, or use Ctrl+Alt+A. Shortcuts can be changed in Type3arabi Settings." />
+              Value="Kanmli is installed. Press Win+Space and choose Arabic (Saudi Arabia) · Kanmli, or use Ctrl+Alt+A. Shortcuts can be changed in Kanmli Settings." />
     <!-- T3RemoveDlg sets Preselected only to skip WixUI's MaintenanceWelcomeDlg; clear it again before the
          progress page, whose "Installing" title also shows while Preselected is set (it overlapped "Removing"). -->
     <SetProperty Id="Preselected" Value="[T3NOVALUE]" After="MaintenanceWelcomeDlg" Sequence="ui"
                  Condition="WixUI_InstallMode = &quot;Remove&quot;" />
-    <!-- Finish page title/description: Type3arabi.wxl routes them through these; T3RemoveDlg changes them. -->
-    <Property Id="T3EXITTITLE" Value="Completed the Type3arabi Setup Wizard" />
+    <!-- Finish page title/description: Kanmli.wxl routes them through these; T3RemoveDlg changes them. -->
+    <Property Id="T3EXITTITLE" Value="Completed the Kanmli Setup Wizard" />
     <Property Id="T3EXITDESCRIPTION" Value="Click the Finish button to exit the Setup Wizard." />
     <UI>
       <ui:WixUI Id="WixUI_Minimal" />
-      <!-- "What Type3arabi adds" (after the license page): discloses every system change (Store policy
+      <!-- "What Kanmli adds" (after the license page): discloses every system change (Store policy
            10.2.7/10.2.8, SignPath "announce system changes"); same list in README.md and docs/07 §5. -->
       <Dialog Id="T3OptionsDlg" Width="370" Height="270" Title="!(loc.WelcomeEulaDlg_Title)">
         <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
-        <Control Id="Title" Type="Text" X="15" Y="6" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}What Type3arabi adds" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}What Kanmli adds" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.T3ChangesIntro)" />
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
         <Control Id="Changes" Type="Text" X="20" Y="52" Width="335" Height="126" NoPrefix="yes" Text="!(loc.T3Changes)" />
-        <Control Id="DesktopShortcutBox" Type="CheckBox" X="20" Y="182" Width="330" Height="16" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut for Type3arabi Settings" />
+        <Control Id="DesktopShortcutBox" Type="CheckBox" X="20" Y="182" Width="330" Height="16" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut for Kanmli Settings" />
         <Control Id="Note" Type="Text" X="20" Y="202" Width="335" Height="28" NoPrefix="yes" Text="!(loc.T3UninstallNote)" />
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Install" Type="PushButton" ElevationShield="yes" X="212" Y="243" Width="80" Height="17" Default="yes" Text="!(loc.VerifyReadyDlgInstall)">

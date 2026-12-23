@@ -52,7 +52,7 @@ try {
 
     Write-Host "== Package"
     $pkg = @(Nodes "//w:Package")[0]
-    Check ($pkg.UpgradeCode -eq "{C71F4AAE-43FF-47DA-B6F0-582B0611BAF6}") "UpgradeCode is the product's fixed UpgradeCode"
+    Check ($pkg.UpgradeCode -eq "{CE1FD4C5-6749-4C67-ABF9-25913CBF3712}") "UpgradeCode is the product's fixed UpgradeCode"
     Check ($pkg.Version -eq $MsiVersion) "ProductVersion $($pkg.Version) = $MsiVersion (workspace $Version)"
     Check ($pkg.Manufacturer -eq "Type3arabi") "Manufacturer Type3arabi"
     Check ((Prop "ALLUSERS") -eq "1") "per-machine package (ALLUSERS=1)"

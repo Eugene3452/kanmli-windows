@@ -13,8 +13,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Clsid = "{8A4B9277-1E2E-45E0-92A2-83FED833D8BF}"
-$ProfileGuid = "{90D49398-54D3-4F08-9C15-0B38D0820A87}"
+$Clsid = "{97364E8A-D6FB-4FA6-874E-4EFBD7765CB3}"
+$ProfileGuid = "{97882F40-77F6-4972-A6EA-F71397876532}"
 $LegacyLangIds = @("0401", "0801", "0C01", "1001", "1401", "1801", "1C01", "2001", "2401", "2801",
                    "2C01", "3001", "3401", "3801", "3C01", "4001")
 $InstallDir = Join-Path $env:ProgramW6432 "Type3arabi"

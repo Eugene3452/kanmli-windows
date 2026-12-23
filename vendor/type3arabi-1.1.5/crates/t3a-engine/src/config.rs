@@ -95,6 +95,8 @@ pub struct Config {
     pub global_hotkey_enabled: bool,
     pub global_hotkey: String,
     pub latin_layout: String,
+    /// On French AZERTY, the digit row keys for 2 3 5 6 7 8 9 type digits without Shift.
+    pub azerty_digit_row: bool,
     pub inline_preview: String,
     pub candidates_per_page: i64,
     pub predictive_completions: bool,
@@ -103,6 +105,8 @@ pub struct Config {
     pub commit_on_focus_loss: String,
     pub latin_in_url_email: bool,
     pub dialect_profile: String,
+    /// The dialect Ctrl+Shift+D toggles back to (defaults to MSA opposite MAG).
+    pub previous_dialect: String,
     pub seed_from_region: bool,
     pub allah_form: String,
     pub adverbial_tanween: bool,
@@ -124,8 +128,8 @@ pub struct Config {
     pub show_dialect_badge: bool,
     /// `appearance.tray_icon`: the ع / A mode icon and its menu in the taskbar's input indicator (docs/05 §6).
     pub tray_icon: bool,
-    /// `appearance.switch_icon`: the companion's always-visible Type3arabi icon in the notification area,
-    /// for switching to Type3arabi from any keyboard with one click (docs/05 §6.2).
+    /// `appearance.switch_icon`: the companion's always-visible Kanmli icon in the notification area,
+    /// for switching to Kanmli from any keyboard with one click (docs/05 §6.2).
     pub switch_icon: bool,
     pub excluded_apps: Vec<String>,
     pub rtl_assist: bool,
@@ -134,6 +138,8 @@ pub struct Config {
     pub key_commit_latin: String,
     pub key_open_tashkeel: String,
     pub key_commit_harakat: String,
+    /// Toggle between the current and previous dialect (default `"Ctrl+Shift+D"`).
+    pub key_toggle_dialect: String,
     /// `[shortcuts]` — custom typing shortcuts (docs/13, `shortcuts.rs`): preset ids, and the user's
     /// own `latin=arabic` letter and word entries.
     pub shortcut_presets: Vec<String>,
@@ -150,6 +156,7 @@ impl Default for Config {
             global_hotkey_enabled: true,
             global_hotkey: "Ctrl+Alt+A".into(),
             latin_layout: "auto".into(),
+            azerty_digit_row: true,
             inline_preview: "arabic".into(),
             candidates_per_page: 7,
             predictive_completions: true,
@@ -157,7 +164,8 @@ impl Default for Config {
             reedit_backspace: true,
             commit_on_focus_loss: "preview".into(),
             latin_in_url_email: true,
-            dialect_profile: "auto".into(),
+            dialect_profile: "MAG".into(),
+            previous_dialect: "MSA".into(),
             seed_from_region: true,
             allah_form: "shadda".into(),
             adverbial_tanween: true,
@@ -183,6 +191,7 @@ impl Default for Config {
             key_commit_latin: "Shift+Space".into(),
             key_open_tashkeel: "Tab".into(),
             key_commit_harakat: "Ctrl+Enter".into(),
+            key_toggle_dialect: "Ctrl+Shift+D".into(),
             shortcut_presets: Vec::new(),
             shortcut_letters: Vec::new(),
             shortcut_words: Vec::new(),
@@ -205,6 +214,7 @@ impl Config {
                 }
                 ("general.global_hotkey", Value::Str(s)) => set(&mut c.global_hotkey, s),
                 ("typing.latin_layout", Value::Str(s)) => set(&mut c.latin_layout, s),
+                ("typing.azerty_digit_row", Value::Bool(b)) => set(&mut c.azerty_digit_row, b),
                 ("typing.inline_preview", Value::Str(s)) => set(&mut c.inline_preview, s),
                 ("typing.candidates_per_page", Value::Int(n)) if (5..=9).contains(&n) => {
                     set(&mut c.candidates_per_page, n)
@@ -219,6 +229,7 @@ impl Config {
                 }
                 ("typing.latin_in_url_email", Value::Bool(b)) => set(&mut c.latin_in_url_email, b),
                 ("dialect.profile", Value::Str(s)) => set(&mut c.dialect_profile, s),
+                ("dialect.previous", Value::Str(s)) => set(&mut c.previous_dialect, s),
                 ("dialect.seed_from_region", Value::Bool(b)) => set(&mut c.seed_from_region, b),
                 ("style.allah_form", Value::Str(s)) if AllahForm::parse(&s).is_some() => {
                     set(&mut c.allah_form, s)
@@ -263,6 +274,9 @@ impl Config {
                 }
                 ("keys.commit_harakat", Value::Str(s)) if is_chord(&s) => {
                     set(&mut c.key_commit_harakat, s)
+                }
+                ("keys.toggle_dialect", Value::Str(s)) if is_chord(&s) => {
+                    set(&mut c.key_toggle_dialect, s)
                 }
                 ("shortcuts.presets", Value::List(l)) => set(&mut c.shortcut_presets, l),
                 ("shortcuts.letters", Value::List(l)) => set(&mut c.shortcut_letters, l),
@@ -310,7 +324,7 @@ impl Config {
         }
         let c = self;
         format!(
-            "# Type3arabi settings (docs/13-config-schema.md). Written by Type3arabi Settings.
+            "# Kanmli settings. Written by Kanmli Settings.
              schema = {}
 
              [general]
@@ -321,6 +335,7 @@ global_hotkey = {}
 
              [typing]
 latin_layout = {}
+azerty_digit_row = {}
 inline_preview = {}
 candidates_per_page = {}
              predictive_completions = {}
@@ -331,6 +346,7 @@ latin_in_url_email = {}
 
              [dialect]
 profile = {}
+previous = {}
 seed_from_region = {}
 
              [style]
@@ -368,6 +384,7 @@ rtl_assist_classes = {}
 commit_latin = {}
 open_tashkeel = {}
 commit_harakat = {}
+toggle_dialect = {}
 
              [shortcuts]
 presets = {}
@@ -380,6 +397,7 @@ words = {}
             c.global_hotkey_enabled,
             q(&c.global_hotkey),
             q(&c.latin_layout),
+            c.azerty_digit_row,
             q(&c.inline_preview),
             c.candidates_per_page,
             c.predictive_completions,
@@ -388,6 +406,7 @@ words = {}
             q(&c.commit_on_focus_loss),
             c.latin_in_url_email,
             q(&c.dialect_profile),
+            q(&c.previous_dialect),
             c.seed_from_region,
             q(&c.allah_form),
             c.adverbial_tanween,
@@ -413,6 +432,7 @@ words = {}
             q(&c.key_commit_latin),
             q(&c.key_open_tashkeel),
             q(&c.key_commit_harakat),
+            q(&c.key_toggle_dialect),
             list(&c.shortcut_presets),
             list(&c.shortcut_letters),
             list(&c.shortcut_words),
@@ -619,13 +639,14 @@ fn set<T>(slot: &mut T, v: T) -> bool {
     true
 }
 
-const KNOWN: [&str; 42] = [
+const KNOWN: [&str; 45] = [
     "schema",
     "general.mode_toggle",
     "general.mode_scope",
     "general.global_hotkey_enabled",
     "general.global_hotkey",
     "typing.latin_layout",
+    "typing.azerty_digit_row",
     "typing.inline_preview",
     "typing.candidates_per_page",
     "typing.predictive_completions",
@@ -634,6 +655,7 @@ const KNOWN: [&str; 42] = [
     "typing.commit_on_focus_loss",
     "typing.latin_in_url_email",
     "dialect.profile",
+    "dialect.previous",
     "dialect.seed_from_region",
     "style.allah_form",
     "style.adverbial_tanween",
@@ -659,6 +681,7 @@ const KNOWN: [&str; 42] = [
     "keys.commit_latin",
     "keys.open_tashkeel",
     "keys.commit_harakat",
+    "keys.toggle_dialect",
     "shortcuts.presets",
     "shortcuts.letters",
     "shortcuts.words",

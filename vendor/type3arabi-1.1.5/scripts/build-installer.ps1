@@ -7,7 +7,7 @@
 #
 # Run from the repository root (no admin needed to build):
 #   powershell -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 [-Data target\type3arabi-release.dat]
-# Output: target\installer\Type3arabi-<version>-x64.msi (+ the version-free Type3arabi-x64.msi)
+# Output: target\installer\Type3arabi-<version>-x64.msi (+ the version-free Kanmli-x64.msi)
 [CmdletBinding()]
 param([switch]$SkipBuild, [string]$Data = "target\type3arabi.dat")
 
@@ -26,7 +26,7 @@ if ($Version -match '^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z]+\.(\d+))?$') {
 $BuildDir = Join-Path $RepoRoot "target\tip"
 $SettingsDir = Join-Path $RepoRoot "target\settings"
 $Payload = Join-Path $RepoRoot "target\installer\payload"
-$Out = Join-Path $RepoRoot "target\installer\Type3arabi-$Version-x64.msi"
+$Out = Join-Path $RepoRoot "target\installer\Kanmli-$Version-x64.msi"
 $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
 
 Push-Location $RepoRoot
@@ -54,8 +54,9 @@ try {
     Copy-Item (Join-Path $BuildDir "x86_64-pc-windows-msvc\release\t3a_tip.dll") (Join-Path $Payload "x64\t3a_tip.dll")
     Copy-Item (Join-Path $BuildDir "i686-pc-windows-msvc\release\t3a_tip.dll") (Join-Path $Payload "x86\t3a_tip.dll")
     Copy-Item (Join-Path $BuildDir "x86_64-pc-windows-msvc\release\t3a-hotkey.exe") $Payload
-    Copy-Item (Join-Path $SettingsDir "release\type3arabi-settings.exe") (Join-Path $Payload "Type3arabi Settings.exe")
+    Copy-Item (Join-Path $SettingsDir "release\kanmli-settings.exe") (Join-Path $Payload "Kanmli Settings.exe")
     Copy-Item $dat (Join-Path $Payload "type3arabi.dat")
+    Copy-Item (Join-Path $RepoRoot "..\..\data\default-words.tsv") (Join-Path $Payload "default-words.tsv")
     Copy-Item (Join-Path $RepoRoot "NOTICE.md") $Payload
     Copy-Item (Join-Path $RepoRoot "DATASETS.md") $Payload
     Copy-Item (Join-Path $RepoRoot "LICENSE") $Payload
@@ -79,7 +80,7 @@ try {
 
     # A data file built with `internal` sources must say so everywhere it goes (AGENTS.md R14).
     $internal = Select-String -Path $dat -Pattern '"distribution": "internal-only"' -SimpleMatch -Quiet
-    $name = if ($internal) { "Type3arabi (internal build)" } else { "Type3arabi" }
+    $name = if ($internal) { "Kanmli (internal build)" } else { "Kanmli" }
 
     Write-Host "[3/3] Building MSI ($name)..." -ForegroundColor Yellow
     wix build (Join-Path $RepoRoot "installer\Type3arabi.wxs") -arch x64 `
@@ -87,9 +88,9 @@ try {
         -loc (Join-Path $RepoRoot "installer\Type3arabi.wxl") -culture en-US `
         -d "Payload=$Payload" -d "Version=$MsiVersion" -d "ProductName=$name" -o $Out
     if ($LASTEXITCODE -ne 0) { throw "wix build failed" }
-    # Version-free copy for the website's ".../releases/latest/download/Type3arabi-x64.msi" link (ADR-0010).
-    Copy-Item $Out (Join-Path (Split-Path $Out) "Type3arabi-x64.msi") -Force
-    Write-Host "=== Built $Out (+ Type3arabi-x64.msi) ===" -ForegroundColor Green
+    # Version-free copy for the website's ".../releases/latest/download/Kanmli-x64.msi" link (ADR-0010).
+    Copy-Item $Out (Join-Path (Split-Path $Out) "Kanmli-x64.msi") -Force
+    Write-Host "=== Built $Out (+ Kanmli-x64.msi) ===" -ForegroundColor Green
 } finally {
     Pop-Location
 }
